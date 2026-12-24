@@ -51,7 +51,8 @@ class PackageTest extends TestCase
     public function testTheArchiveLeavesOutDevelopmentTooling(): void
     {
         $attributes = (string) file_get_contents(self::ROOT . '/.gitattributes');
-        foreach (['Test/', 'phpunit.xml.dist', 'phpcs.xml.dist', 'phpstan.neon.dist', '.gitattributes'] as $path) {
+        $left = ['Test/', 'phpunit.xml.dist', 'phpcs.xml.dist', 'phpstan.neon.dist', '.gitattributes', '.prettierrc'];
+        foreach ($left as $path) {
             self::assertMatchesRegularExpression('#^' . preg_quote($path, '#') . '\s+export-ignore#m', $attributes, $path);
         }
     }

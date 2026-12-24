@@ -56,6 +56,17 @@
                 this.checkout.load();
             },
 
+            /**
+             * Run once the page shows the state. Alpine's x-show shows and hides an element on the next
+             * frame, not with the state: before that, an element that has to appear cannot take the
+             * keyboard, and one that has to go still can.
+             */
+            onceShown: function (callback) {
+                this.$nextTick(function () {
+                    window.requestAnimationFrame(callback);
+                });
+            },
+
             /** The core state, read through the version counter so Alpine tracks it. */
             state: function () {
                 return this.version >= 0 ? this.checkout.state : null;
@@ -345,8 +356,8 @@
                     if (!self.checkout.state.errors.coupon && input) {
                         input.value = '';
                     }
-                    // The Apply button has just been hidden: keep the keyboard somewhere visible.
-                    self.$nextTick(function () {
+                    // The Apply button is about to be hidden: keep the keyboard somewhere visible.
+                    self.onceShown(function () {
                         var remove = self.$root.querySelector('[data-osc="coupon-remove"]');
 
                         if (self.checkout.state.couponCode && remove) {
@@ -362,7 +373,7 @@
                 var self = this;
 
                 this.checkout.removeCoupon().then(function () {
-                    self.$nextTick(function () {
+                    self.onceShown(function () {
                         var input = self.$root.querySelector('[data-osc="coupon-input"]');
 
                         if (!self.checkout.state.couponCode && input) {
@@ -381,18 +392,30 @@
 
                         return;
                     }
-                    self.$nextTick(function () {
-                        // The first field in error that is on screen (a region has two controls, one hidden).
-                        var fields = self.$root.querySelectorAll('[aria-invalid="true"]'),
-                            invalid = Array.prototype.filter.call(fields, function (node) {
-                                return !node.hidden && !node.closest('[hidden]') && node.offsetParent !== null;
-                            })[0],
-                            global = self.$root.querySelector('[data-osc="global-error"]');
+                    self.onceShown(function () {
+                        var core = window.BlueFairyOscCore,
+                            root = self.$root,
+                            state = self.checkout.state,
+                            fields,
+                            target;
 
-                        if (self.checkout.state.errors._global && global) {
-                            global.focus();
-                        } else if (invalid) {
-                            invalid.focus();
+                        if (typeof core.showFirstError === 'function') {
+                            core.showFirstError(root, state);
+
+                            return;
+                        }
+                        // Base module 1.0.3: the message for the whole order, or the first field in error
+                        // that is on screen (a region has two controls, one hidden).
+                        if (state.errors._global) {
+                            target = root.querySelector('[data-osc="global-error"]');
+                        } else {
+                            fields = root.querySelectorAll('[aria-invalid="true"]');
+                            target = Array.prototype.filter.call(fields, function (node) {
+                                return node.offsetParent !== null;
+                            })[0];
+                        }
+                        if (target) {
+                            target.focus();
                         }
                     });
                 });
@@ -423,7 +446,8 @@
             // shared with the Luma view; they are addressed by data attribute, not by Alpine bindings.
 
             afterChange: function () {
-                var state = this.checkout.state,
+                var self = this,
+                    state = this.checkout.state,
                     global = this.$root.querySelector('[data-osc="global-error"]'),
                     active = document.activeElement;
 
@@ -432,7 +456,14 @@
                     this.$root.classList.remove('bf-osc--loading');
                 }
                 // Card fields live in hosts outside the redrawn list, so a redraw never wipes them.
-                this.checkout.mountPaymentHosts(this.$root.querySelector('[data-osc="payment-hosts"]'));
+                this.mountPaymentHosts();
+                if (this.checkout.config.accordionMode) {
+                    // A section that has just been opened is not on screen yet, and a card form is only
+                    // made where it can be seen.
+                    this.onceShown(function () {
+                        self.mountPaymentHosts();
+                    });
+                }
                 // Take the keyboard to a new message only when it is not in use, as the Luma view does.
                 if (
                     state.errors._global &&
@@ -440,7 +471,7 @@
                     global &&
                     (!active || active === document.body || active.getAttribute('data-osc') === 'place-order')
                 ) {
-                    this.$nextTick(function () {
+                    this.onceShown(function () {
                         global.focus();
                     });
                 }
@@ -461,6 +492,10 @@
                 this.drawErrors();
                 this.drawAccount();
                 this.drawAgreementTexts();
+            },
+
+            mountPaymentHosts: function () {
+                this.checkout.mountPaymentHosts(this.$root.querySelector('[data-osc="payment-hosts"]'));
             },
 
             /**

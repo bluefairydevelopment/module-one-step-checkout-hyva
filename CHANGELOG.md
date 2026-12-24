@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.4 - Unreleased
+
+### Fixed
+
+- Place Order with no shipping method or payment method chosen, or the terms not accepted, showed its message beside the missing choice, which on a phone can be far above the button: nothing seemed to happen. The page now moves to the first message and puts the keyboard there, and in accordion mode opens its section first. Needs `bluefairy/module-one-step-checkout` 1.0.4.
+- When the store refused an order (a payment method no longer offered, a product out of stock), the reason appeared at the top of the page, out of sight, and the keyboard was lost. The page now moves to the reason and puts the keyboard there.
+- In accordion mode, with Stripe as the only payment method, the Payment section opened without the card form. The form is now there when the section opens.
+- After a coupon was applied or removed, the keyboard was lost. It is now on **Remove**, or back in the coupon field.
+
+### Changed
+
+- Update `bluefairy/module-one-step-checkout` to 1.0.4 with this version. It also works with 1.0.3, but without the first fix above.
+
 ## 1.0.3 — 2026-11-14
 
 ### Fixed

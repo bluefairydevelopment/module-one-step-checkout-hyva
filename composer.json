@@ -2,7 +2,7 @@
     "name": "bluefairy/module-one-step-checkout-hyva",
     "description": "BlueFairy One Step Checkout - Alpine.js storefront for Hyva themes",
     "type": "magento2-module",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "license": [
         "MIT"
     ],
