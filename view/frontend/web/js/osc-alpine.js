@@ -356,15 +356,8 @@
                     if (!self.checkout.state.errors.coupon && input) {
                         input.value = '';
                     }
-                    // The Apply button is about to be hidden: keep the keyboard somewhere visible.
                     self.onceShown(function () {
-                        var remove = self.$root.querySelector('[data-osc="coupon-remove"]');
-
-                        if (self.checkout.state.couponCode && remove) {
-                            remove.focus();
-                        } else if (input) {
-                            input.focus();
-                        }
+                        window.BlueFairyOscCore.focusCoupon(self.$root, self.checkout.state);
                     });
                 });
             },
@@ -374,11 +367,7 @@
 
                 this.checkout.removeCoupon().then(function () {
                     self.onceShown(function () {
-                        var input = self.$root.querySelector('[data-osc="coupon-input"]');
-
-                        if (!self.checkout.state.couponCode && input) {
-                            input.focus();
-                        }
+                        window.BlueFairyOscCore.focusCoupon(self.$root, self.checkout.state);
                     });
                 });
             },
@@ -393,30 +382,7 @@
                         return;
                     }
                     self.onceShown(function () {
-                        var core = window.BlueFairyOscCore,
-                            root = self.$root,
-                            state = self.checkout.state,
-                            fields,
-                            target;
-
-                        if (typeof core.showFirstError === 'function') {
-                            core.showFirstError(root, state);
-
-                            return;
-                        }
-                        // Base module 1.0.3: the message for the whole order, or the first field in error
-                        // that is on screen (a region has two controls, one hidden).
-                        if (state.errors._global) {
-                            target = root.querySelector('[data-osc="global-error"]');
-                        } else {
-                            fields = root.querySelectorAll('[aria-invalid="true"]');
-                            target = Array.prototype.filter.call(fields, function (node) {
-                                return node.offsetParent !== null;
-                            })[0];
-                        }
-                        if (target) {
-                            target.focus();
-                        }
+                        window.BlueFairyOscCore.showFirstError(self.$root, self.checkout.state);
                     });
                 });
             },

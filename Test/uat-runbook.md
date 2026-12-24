@@ -22,12 +22,13 @@ Hyvä they additionally prove:
 | H01 | The Hyvä checkout renders with no Content Security Policy violation and no console error from this package |
 | H02 | Every control works under the Alpine CSP build: typing, radio choices, checkboxes, coupon, place order |
 
-Four steps depend on Alpine showing an element one frame after the state changes. Version 1.0.3 of this
+These steps depend on Alpine showing an element one frame after the state changes. Version 1.0.3 of this
 package acted before that frame, or not at all:
 
 | ID | What the shopper sees |
 |---|---|
 | L35a to L35d | Place Order with a choice missing: its message is on screen and the keyboard is in its section, in the accordion too |
 | L36 | An order the store refuses: the reason is on screen and has the keyboard |
-| L37 | After a coupon is applied the keyboard is on Remove, after it is removed on the coupon field |
+| L37a, L37b | After a coupon is applied the keyboard is on Remove, after it is removed on the coupon field |
+| L37c | A shopper who has gone on to another field meanwhile stays there |
 | L38, L29j | Accordion with one payment method that has a card form (L29j: Stripe): the form is there when Payment opens |
