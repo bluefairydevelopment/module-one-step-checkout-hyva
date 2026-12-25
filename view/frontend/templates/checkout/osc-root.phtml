@@ -206,9 +206,11 @@ $accordion = $viewModel->isAccordionMode();
                             </div>
                         </div>
                         <div class="bf-osc__coupon-applied" data-osc="coupon-applied" x-show="hasCoupon" x-cloak>
-                            <span><?= $escaper->escapeHtml(__('Coupon applied:')) ?></span>
-                            <span x-text="couponCode"></span>
-                            <button type="button" class="bf-osc__link" data-osc="coupon-remove" @click="removeCoupon"><?= $escaper->escapeHtml(__('Remove')) ?></button>
+                            <span id="bf-osc-coupon-applied">
+                                <span><?= $escaper->escapeHtml(__('Coupon applied:')) ?></span>
+                                <span x-text="couponCode"></span>
+                            </span>
+                            <button type="button" class="bf-osc__link" data-osc="coupon-remove" aria-describedby="bf-osc-coupon-applied" @click="removeCoupon"><?= $escaper->escapeHtml(__('Remove')) ?></button>
                         </div>
                         <div class="bf-osc__field-error" id="bf-osc-coupon-error" data-osc-error="coupon" role="alert"></div>
                     </div>

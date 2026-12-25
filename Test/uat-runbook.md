@@ -13,10 +13,22 @@ OSC_MAGENTO_CLI='ssh host cd /var/www/magento && php bin/magento' \
 
 Run it on a store view whose theme uses Hyvä's strict Content Security Policy (the Alpine CSP
 build): that is the configuration this package is written for, and the one where a template
-expression Alpine CSP cannot evaluate shows up as a dead control. The steps are L01 to L26 of the
-base runbook (`Test/Playwright/uat-runbook.md` in the base package); on Hyvä they additionally prove:
+expression Alpine CSP cannot evaluate shows up as a dead control. The steps are all the L steps of the
+base runbook (`Test/Playwright/uat-runbook.md` in the base package, which says what L29, L30, L33 and L38 need); on
+Hyvä they additionally prove:
 
 | ID | Intention |
 |---|---|
 | H01 | The Hyvä checkout renders with no Content Security Policy violation and no console error from this package |
 | H02 | Every control works under the Alpine CSP build: typing, radio choices, checkboxes, coupon, place order |
+
+These steps depend on Alpine showing an element one frame after the state changes. Version 1.0.3 of this
+package acted before that frame, or not at all:
+
+| ID | What the shopper sees |
+|---|---|
+| L35a to L35d | Place Order with a choice missing: its message is on screen and the keyboard is in its section, in the accordion too |
+| L36 | An order the store refuses: the reason is on screen and has the keyboard |
+| L37a, L37b | After a coupon is applied the keyboard is on Remove, after it is removed on the coupon field |
+| L37c | A shopper who has gone on to another field meanwhile stays there |
+| L38, L29j | Accordion with one payment method that has a card form (L29j: Stripe): the form is there when Payment opens |

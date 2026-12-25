@@ -37,6 +37,8 @@ class PackageTest extends TestCase
         $composer = json_decode((string) file_get_contents(self::ROOT . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('bluefairy/module-one-step-checkout-hyva', $composer['name']);
         self::assertSame(['MIT'], $composer['license']);
+        // The first version whose core has showFirstError() and focusCoupon().
+        self::assertSame('^1.0.4', $composer['require']['bluefairy/module-one-step-checkout']);
         self::assertStringStartsWith('MIT License', (string) file_get_contents(self::ROOT . '/LICENSE.txt'));
         self::assertSame('', $composer['autoload']['psr-4']['BlueFairy\\OneStepCheckoutHyva\\']);
         self::assertArrayHasKey('bluefairy/module-one-step-checkout', $composer['require']);
@@ -51,7 +53,8 @@ class PackageTest extends TestCase
     public function testTheArchiveLeavesOutDevelopmentTooling(): void
     {
         $attributes = (string) file_get_contents(self::ROOT . '/.gitattributes');
-        foreach (['Test/', 'phpunit.xml.dist', 'phpcs.xml.dist', 'phpstan.neon.dist', '.gitattributes'] as $path) {
+        $left = ['Test/', 'phpunit.xml.dist', 'phpcs.xml.dist', 'phpstan.neon.dist', '.gitattributes', '.prettierrc'];
+        foreach ($left as $path) {
             self::assertMatchesRegularExpression('#^' . preg_quote($path, '#') . '\s+export-ignore#m', $attributes, $path);
         }
     }
@@ -213,6 +216,16 @@ class PackageTest extends TestCase
         self::assertGreaterThan(15, count($called), 'the scan must have found the calls');
         foreach ($called as $name) {
             self::assertMatchesRegularExpression('/^\s+' . $name . ':/m', $core, 'osc-core.js offers ' . $name);
+        }
+        // What the view calls on the core itself must be in what the core exports.
+        preg_match_all('/\bBlueFairyOscCore\.([A-Za-z]+)\b/', $this->script(), $calls);
+        $called = array_values(array_unique($calls[1]));
+        sort($called);
+        self::assertSame(['createCheckout', 'focusCoupon', 'showFirstError', 'typedInputs'], $called);
+        $exports = substr($core, (int) strrpos($core, "\n    return {"));
+        foreach ($called as $name) {
+            $line = '/^\s+' . $name . ': ' . $name . '\b/m';
+            self::assertMatchesRegularExpression($line, $exports, 'osc-core.js exports ' . $name);
         }
     }
 

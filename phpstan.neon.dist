@@ -3,6 +3,7 @@ parameters:
     phpVersion: 80300
     level: 5
     paths:
+        - Observer
         - registration.php
     excludePaths:
         - */Test/*
