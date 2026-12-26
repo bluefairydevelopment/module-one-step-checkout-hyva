@@ -14,7 +14,7 @@ OSC_MAGENTO_CLI='ssh host cd /var/www/magento && php bin/magento' \
 Run it on a store view whose theme uses Hyvä's strict Content Security Policy (the Alpine CSP
 build): that is the configuration this package is written for, and the one where a template
 expression Alpine CSP cannot evaluate shows up as a dead control. The steps are all the L steps of the
-base runbook (`Test/Playwright/uat-runbook.md` in the base package, which says what L29, L30, L33 and L38 need); on
+base runbook (`Test/Playwright/uat-runbook.md` in the base package, which says what L29, L30, L33, L38 and L44 need); on
 Hyvä they additionally prove:
 
 | ID | Intention |
@@ -31,4 +31,6 @@ package acted before that frame, or not at all:
 | L36 | An order the store refuses: the reason is on screen and has the keyboard |
 | L37a, L37b | After a coupon is applied the keyboard is on Remove, after it is removed on the coupon field |
 | L37c | A shopper who has gone on to another field meanwhile stays there |
+| L41, L42 | The order total stands above Place Order and is marked while it is being updated; a screen reader hears each change once |
+| L45a to L45d | Accordion: an arrow in each heading, and Continue takes the shopper and the keyboard to the next section or to what is missing |
 | L38, L29j | Accordion with one payment method that has a card form (L29j: Stripe): the form is there when Payment opens |
