@@ -11,8 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The order total above **Place Order**, "Updating..." while a change is on its way, with its screen reader message, and in Accordion Mode the arrows and **Continue** buttons, as in the base package 1.0.5.
 
+- **Try again** when the shipping methods could not be loaded, **Reload** when the checkout could not be loaded, and a **Sign in** link when the customer has been signed out.
+
 ### Fixed
 
+- A shipping or payment method clicked while the order was being placed looked selected although it was not in the order. The page now shows the one that is.
+- Links in the notes of the checkout look like links.
 - While shipping methods for a complete address were being fetched, the page still said "Enter your address to see shipping methods." It now says that it is getting them.
 
 ### Changed
@@ -54,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- What a shopper types before Alpine starts the checkout is no longer wiped when the cart first loads (M2MAP-904), seen on a Hyvä CSP child theme whose Alpine starts seconds after the page shows. A field emptied before then stays empty. A signed-in customer's saved address is kept as it is, rather than merged into a new one (base 1.0.2).
+- What a shopper types before Alpine starts the checkout is no longer wiped when the cart first loads, seen on a Hyvä CSP child theme whose Alpine starts seconds after the page shows. A field emptied before then stays empty. A signed-in customer's saved address is kept as it is, rather than merged into a new one (base 1.0.2).
 
 ### Changed
 
