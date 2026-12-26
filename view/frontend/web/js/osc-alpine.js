@@ -126,6 +126,20 @@
                 }
             },
 
+            /** The Continue button at the end of an accordion section. */
+            continueSection: function (event) {
+                var self = this,
+                    next = this.checkout.continueFrom(event.currentTarget.getAttribute('data-osc-continue'));
+
+                this.onceShown(function () {
+                    if (next) {
+                        window.BlueFairyOscCore.focusSection(self.$root, next);
+                    } else {
+                        window.BlueFairyOscCore.showFirstError(self.$root, self.checkout.state);
+                    }
+                });
+            },
+
             /** In the all-sections layout, remember the section the shopper is working in. */
             onFocusIn: function (event) {
                 var section = event.target.closest('[data-osc-section]');
@@ -232,10 +246,7 @@
                 return this.shippingRows.length === 0;
             },
             get shippingEmptyText() {
-                var state = this.state();
-
-                // "None" only once the server has priced an address; before that nothing was asked.
-                return this.checkout.t(state.rated && !state.loading ? 'shipping.none' : 'shipping.empty');
+                return this.version >= 0 ? this.checkout.shippingNote() : '';
             },
             optionClass: function () {
                 return this.row.selected ? 'bf-osc__option bf-osc__option--selected' : 'bf-osc__option';
@@ -294,6 +305,25 @@
             },
             totalClass: function () {
                 return this.total.grand ? 'bf-osc__grand' : '';
+            },
+            get orderTotal() {
+                return this.version >= 0 ? this.checkout.orderTotal() : null;
+            },
+            get hasOrderTotal() {
+                return !!this.orderTotal;
+            },
+            get orderTotalTitle() {
+                return this.orderTotal ? this.orderTotal.title : '';
+            },
+            get orderTotalValue() {
+                return this.orderTotal ? this.orderTotal.value : '';
+            },
+            /** A request that can change the totals is under way. */
+            get totalsUpdating() {
+                return this.state().busy > 0;
+            },
+            get totalsBusy() {
+                return String(this.totalsUpdating);
             },
 
             // ---- input -----------------------------------------------------------------------------
@@ -455,6 +485,7 @@
                 this.drawRegion('shipping');
                 this.drawRegion('billing');
                 this.syncPoNumber();
+                this.drawAnnouncement();
                 this.drawErrors();
                 this.drawAccount();
                 this.drawAgreementTexts();
@@ -536,6 +567,16 @@
                 }
 
                 return self;
+            },
+
+            /** Written only when it changes: the same text written again is announced again. */
+            drawAnnouncement: function () {
+                var live = this.$root.querySelector('[data-osc="live"]'),
+                    text = this.checkout.state.announcement;
+
+                if (live && live.textContent !== text) {
+                    live.textContent = text;
+                }
             },
 
             drawErrors: function () {

@@ -221,12 +221,40 @@ class PackageTest extends TestCase
         preg_match_all('/\bBlueFairyOscCore\.([A-Za-z]+)\b/', $this->script(), $calls);
         $called = array_values(array_unique($calls[1]));
         sort($called);
-        self::assertSame(['createCheckout', 'focusCoupon', 'showFirstError', 'typedInputs'], $called);
+        self::assertSame(['createCheckout', 'focusCoupon', 'focusSection', 'showFirstError', 'typedInputs'], $called);
         $exports = substr($core, (int) strrpos($core, "\n    return {"));
         foreach ($called as $name) {
             $line = '/^\s+' . $name . ': ' . $name . '\b/m';
             self::assertMatchesRegularExpression($line, $exports, 'osc-core.js exports ' . $name);
         }
+    }
+
+    public function testTheAccordionHasAnArrowInEveryHeadingAndContinueInEverySectionButTheLast(): void
+    {
+        $template = $this->template();
+        preg_match_all('/data-osc-toggle="([a-z-]+)".*?<\/button>/s', $template, $headings);
+        self::assertSame(['contact', 'shipping', 'shipping-method', 'payment', 'review'], $headings[1]);
+        foreach ($headings[0] as $heading) {
+            self::assertStringContainsString('<span class="bf-osc__arrow" aria-hidden="true"></span></button>', $heading);
+        }
+        preg_match_all(
+            '/<\?php if \(\$accordion\): \?>\s*<button type="button"[^>]*data-osc-continue="([a-z-]+)" @click="continueSection">/',
+            $template,
+            $buttons
+        );
+        self::assertSame(['contact', 'shipping', 'shipping-method', 'payment'], $buttons[1], 'in the accordion only');
+        self::assertSame(4, substr_count($template, 'data-osc-continue='), 'and nowhere without it');
+    }
+
+    public function testTheOrderTotalStandsAboveTheButtonOutsideTheOptionalSummary(): void
+    {
+        $template = $this->template();
+        $total = (int) strpos($template, 'data-osc="order-total"');
+        self::assertGreaterThan(0, $total);
+        self::assertLessThan(strpos($template, 'data-osc="place-order"'), $total);
+        self::assertLessThan(strpos($template, '$viewModel->showOrderSummary()'), $total);
+        // Alpine would write the live text again on every keystroke, and a screen reader would say it again.
+        self::assertStringContainsString('data-osc="live" role="status" aria-live="polite"></div>', $template);
     }
 
     public function testAnAutomaticAgreementShowsItsNoticeAndAManualOneItsCheckbox(): void
