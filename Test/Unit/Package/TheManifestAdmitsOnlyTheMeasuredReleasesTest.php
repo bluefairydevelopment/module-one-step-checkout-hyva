@@ -29,6 +29,7 @@ class TheManifestAdmitsOnlyTheMeasuredReleasesTest extends TestCase
     private const NOT_MAGENTO = [
         '2.4.6' => '103.0.6',
         '2.4.7-p5' => '103.0.7-p5',
+        'the next patch release, not yet out' => '103.0.10',
         'a later minor version' => '103.1.0',
         'a later major version' => '104.0.0',
     ];
