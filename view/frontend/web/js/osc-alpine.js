@@ -162,8 +162,19 @@
             get hasGlobalError() {
                 return !!this.state().errors._global;
             },
+            /** The customer's session has ended: a sign-in link stands below the message. */
+            get signedOut() {
+                return this.version >= 0 && this.checkout.isSignedOut();
+            },
+            /** The cart could not be read: a button to load the page again stands below the message. */
+            get reloadOffered() {
+                return this.version >= 0 && this.checkout.offersReload();
+            },
+            reloadPage: function () {
+                window.location.reload();
+            },
             get placeDisabled() {
-                return this.state().loading || this.state().placing;
+                return this.state().loading || this.state().placing || this.state().loadFailed;
             },
             get placing() {
                 return this.state().placing;
@@ -248,6 +259,18 @@
             get shippingEmptyText() {
                 return this.version >= 0 ? this.checkout.shippingNote() : '';
             },
+            get shippingFailed() {
+                return this.version >= 0 && this.checkout.shippingFailed();
+            },
+            retryShipping: function () {
+                var self = this;
+
+                this.checkout.retryShipping().then(function () {
+                    self.onceShown(function () {
+                        window.BlueFairyOscCore.focusShipping(self.$root);
+                    });
+                });
+            },
             optionClass: function () {
                 return this.row.selected ? 'bf-osc__option bf-osc__option--selected' : 'bf-osc__option';
             },
@@ -257,7 +280,8 @@
                 return this.version >= 0 ? this.memo('payment', this.checkout.paymentRows) : [];
             },
             get noPaymentRows() {
-                return !this.state().loading && this.paymentRows.length === 0;
+                // Without the cart nothing is known about its payment methods.
+                return !this.state().loading && !this.state().loadFailed && this.paymentRows.length === 0;
             },
             rowHasInfo: function () {
                 return this.row.selected && !this.row.isPurchaseOrder && this.row.info !== '';
@@ -296,6 +320,9 @@
             },
             agreementErrorKey: function () {
                 return 'agreement.' + this.agreement.agreementId;
+            },
+            agreementErrorId: function () {
+                return 'bf-osc-agreement-' + this.agreement.agreementId + '-error';
             },
             get summaryItems() {
                 return this.version >= 0 ? this.memo('items', this.checkout.summaryItems) : [];
@@ -383,8 +410,9 @@
                 this.checkout.applyCoupon().then(function () {
                     var input = self.$root.querySelector('[data-osc="coupon-input"]');
 
-                    if (!self.checkout.state.errors.coupon && input) {
-                        input.value = '';
+                    if (input) {
+                        // Empty once the code is applied; as typed when it was not.
+                        input.value = self.checkout.state.couponInput;
                     }
                     self.onceShown(function () {
                         window.BlueFairyOscCore.focusCoupon(self.$root, self.checkout.state);
@@ -484,6 +512,7 @@
                 }
                 this.drawRegion('shipping');
                 this.drawRegion('billing');
+                this.syncChoices();
                 this.syncPoNumber();
                 this.drawAnnouncement();
                 this.drawErrors();
@@ -493,6 +522,35 @@
 
             mountPaymentHosts: function () {
                 this.checkout.mountPaymentHosts(this.$root.querySelector('[data-osc="payment-hosts"]'));
+            },
+
+            /**
+             * Show the choices as the state has them. Alpine sets them when a row or a flag changes; a choice the
+             * core did not take (an order is on its way) changes neither, and would stay as it was clicked.
+             */
+            syncChoices: function () {
+                var root = this.$root,
+                    state = this.checkout.state,
+                    same = root.querySelector('[data-osc="billing-same"]'),
+                    book = root.querySelector('[data-osc="address-book"]');
+
+                [
+                    ['bf-osc-shipping-method', state.shippingMethod],
+                    ['bf-osc-payment-method', state.paymentMethod]
+                ].forEach(function (group) {
+                    Array.prototype.forEach.call(
+                        root.querySelectorAll('input[name="' + group[0] + '"]'),
+                        function (radio) {
+                            radio.checked = radio.value === group[1];
+                        }
+                    );
+                });
+                if (same) {
+                    same.checked = state.billingSame;
+                }
+                if (book) {
+                    book.value = String(state.shipping.customer_address_id || '');
+                }
             },
 
             /**
@@ -583,6 +641,14 @@
                 var errors = this.checkout.state.errors,
                     root = this.$root;
 
+                function markInvalid(field, isInvalid) {
+                    if (isInvalid) {
+                        field.setAttribute('aria-invalid', 'true');
+                    } else {
+                        field.removeAttribute('aria-invalid');
+                    }
+                }
+
                 Array.prototype.forEach.call(root.querySelectorAll('[data-osc-error]'), function (node) {
                     var message = errors[node.getAttribute('data-osc-error')] || '';
 
@@ -598,14 +664,12 @@
                 ].forEach(function (pair) {
                     var input = root.querySelector(pair[0]);
 
-                    if (!input) {
-                        return;
+                    if (input) {
+                        markInvalid(input, errors[pair[1]]);
                     }
-                    if (errors[pair[1]]) {
-                        input.setAttribute('aria-invalid', 'true');
-                    } else {
-                        input.removeAttribute('aria-invalid');
-                    }
+                });
+                Array.prototype.forEach.call(root.querySelectorAll('[data-osc-agreement]'), function (box) {
+                    markInvalid(box, errors['agreement.' + box.getAttribute('data-osc-agreement')]);
                 });
                 Array.prototype.forEach.call(this.$root.querySelectorAll('[data-osc-address]'), function (form) {
                     var type = form.getAttribute('data-osc-address');
@@ -614,11 +678,7 @@
                         var field = input.getAttribute('data-osc-input');
 
                         field = field === 'region_id' ? 'region' : field;
-                        if (errors[type + '.' + field]) {
-                            input.setAttribute('aria-invalid', 'true');
-                        } else {
-                            input.removeAttribute('aria-invalid');
-                        }
+                        markInvalid(input, errors[type + '.' + field]);
                     });
                 });
             },

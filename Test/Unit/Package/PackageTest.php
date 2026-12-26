@@ -221,7 +221,7 @@ class PackageTest extends TestCase
         preg_match_all('/\bBlueFairyOscCore\.([A-Za-z]+)\b/', $this->script(), $calls);
         $called = array_values(array_unique($calls[1]));
         sort($called);
-        self::assertSame(['createCheckout', 'focusCoupon', 'focusSection', 'showFirstError', 'typedInputs'], $called);
+        self::assertSame(['createCheckout', 'focusCoupon', 'focusSection', 'focusShipping', 'showFirstError', 'typedInputs'], $called);
         $exports = substr($core, (int) strrpos($core, "\n    return {"));
         foreach ($called as $name) {
             $line = '/^\s+' . $name . ': ' . $name . '\b/m';
@@ -236,6 +236,8 @@ class PackageTest extends TestCase
         self::assertSame(['contact', 'shipping', 'shipping-method', 'payment', 'review'], $headings[1]);
         foreach ($headings[0] as $heading) {
             self::assertStringContainsString('<span class="bf-osc__arrow" aria-hidden="true"></span></button>', $heading);
+            // One section is always open: pressing the open one's heading does nothing, and it says so.
+            self::assertSame(1, preg_match('/:aria-expanded="([A-Za-z]+)" :aria-disabled="\\1"/', $heading), $heading);
         }
         preg_match_all(
             '/<\?php if \(\$accordion\): \?>\s*<button type="button"[^>]*data-osc-continue="([a-z-]+)" @click="continueSection">/',
@@ -255,6 +257,15 @@ class PackageTest extends TestCase
         self::assertLessThan(strpos($template, '$viewModel->showOrderSummary()'), $total);
         // Alpine would write the live text again on every keystroke, and a screen reader would say it again.
         self::assertStringContainsString('data-osc="live" role="status" aria-live="polite"></div>', $template);
+    }
+
+    public function testEveryFieldThatCanBeRefusedPointsAtItsMessage(): void
+    {
+        $template = $this->template();
+        self::assertStringContainsString('aria-describedby="bf-osc-po-number-error"', $template);
+        self::assertStringContainsString('id="bf-osc-po-number-error" data-osc-error="poNumber"', $template);
+        self::assertStringContainsString(':aria-describedby="agreementErrorId"', $template);
+        self::assertStringContainsString(':id="agreementErrorId" :data-osc-error="agreementErrorKey"', $template);
     }
 
     public function testAnAutomaticAgreementShowsItsNoticeAndAManualOneItsCheckbox(): void
