@@ -38,7 +38,7 @@ class PackageTest extends TestCase
         self::assertSame('bluefairy/module-one-step-checkout-hyva', $composer['name']);
         self::assertSame(['MIT'], $composer['license']);
         // The first version whose core has showFirstError() and focusCoupon().
-        self::assertSame('^1.0.4', $composer['require']['bluefairy/module-one-step-checkout']);
+        self::assertSame('^1.0.5', $composer['require']['bluefairy/module-one-step-checkout']);
         self::assertStringStartsWith('MIT License', (string) file_get_contents(self::ROOT . '/LICENSE.txt'));
         self::assertSame('', $composer['autoload']['psr-4']['BlueFairy\\OneStepCheckoutHyva\\']);
         self::assertArrayHasKey('bluefairy/module-one-step-checkout', $composer['require']);

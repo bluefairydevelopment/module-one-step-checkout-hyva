@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.0.5 — 2026-12-27
+
+### Added
+
+- The order total above **Place Order**, "Updating..." while a change is on its way, with its screen reader message, and in Accordion Mode the arrows and **Continue** buttons, as in the base package 1.0.5.
+
+### Fixed
+
+- While shipping methods for a complete address were being fetched, the page still said "Enter your address to see shipping methods." It now says that it is getting them.
+
+### Changed
+
+- Requires `bluefairy/module-one-step-checkout` ^1.0.5. Update both packages together.
+- PHP 8.3, 8.4 and 8.5 are the versions Composer accepts, the same as Magento 2.4.8 and 2.4.9.
+- The package no longer contains an internal record about its pictures.
+
 ## 1.0.4 — 2026-12-24
 
 ### Fixed
