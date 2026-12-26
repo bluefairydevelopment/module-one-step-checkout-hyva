@@ -33,4 +33,7 @@ package acted before that frame, or not at all:
 | L37c | A shopper who has gone on to another field meanwhile stays there |
 | L41, L42 | The order total stands above Place Order and is marked while it is being updated; a screen reader hears each change once |
 | L45a to L45d | Accordion: an arrow in each heading, and Continue takes the shopper and the keyboard to the next section or to what is missing |
+| L52 | What is clicked while an order is on its way goes back to what is ordered: radio buttons, "same as shipping" and the address book |
+| L56, L57, L58 | The way on beside a message: Sign in, Reload, Try again |
+| L60, L61 | Place Order does not move while the total is updated; the open section's heading says that pressing it does nothing |
 | L38, L29j | Accordion with one payment method that has a card form (L29j: Stripe): the form is there when Payment opens |
