@@ -27,6 +27,9 @@ bin/magento setup:static-content:deploy -f
 bin/magento cache:flush
 ```
 
+To update, update this package and `bluefairy/module-one-step-checkout` in the same command: see
+"Update" in the base package's README.
+
 There is nothing to configure here. Every setting is the base module's:
 **Stores > Configuration > Sales > One Step Checkout**. With One Step Checkout enabled, a store
 view on a Hyvä theme gets this checkout and a Luma store view gets the base module's.
