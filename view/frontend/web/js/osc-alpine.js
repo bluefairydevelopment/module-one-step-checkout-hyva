@@ -190,6 +190,13 @@
             get hasAddressBook() {
                 return this.addressBookRows.length > 0;
             },
+            get billingAddressBookRows() {
+                return this.version >= 0 ? this.checkout.addressBookRows('billing') : [];
+            },
+            /** Only when nothing ships: the billing address is the one address then. */
+            get hasBillingAddressBook() {
+                return this.state().isVirtual && this.billingAddressBookRows.length > 0;
+            },
             get billingSame() {
                 return this.state().billingSame;
             },
@@ -397,6 +404,9 @@
                     // again when the server answers, so nothing typed in the meantime is overwritten.
                     this.checkout.useCustomerAddress(target.value);
                     this.syncInputs('shipping');
+                } else if (kind === 'billing-address-book') {
+                    this.checkout.useCustomerAddress(target.value, 'billing');
+                    this.syncInputs('billing');
                 } else if (target.hasAttribute('data-osc-agreement')) {
                     this.checkout.setAgreement(target.getAttribute('data-osc-agreement'), target.checked);
                 } else if (target.tagName === 'SELECT') {
@@ -531,8 +541,7 @@
             syncChoices: function () {
                 var root = this.$root,
                     state = this.checkout.state,
-                    same = root.querySelector('[data-osc="billing-same"]'),
-                    book = root.querySelector('[data-osc="address-book"]');
+                    same = root.querySelector('[data-osc="billing-same"]');
 
                 [
                     ['bf-osc-shipping-method', state.shippingMethod],
@@ -548,9 +557,16 @@
                 if (same) {
                     same.checked = state.billingSame;
                 }
-                if (book) {
-                    book.value = String(state.shipping.customer_address_id || '');
-                }
+                [
+                    ['address-book', state.shipping],
+                    ['billing-address-book', state.billing]
+                ].forEach(function (choice) {
+                    var book = root.querySelector('[data-osc="' + choice[0] + '"]');
+
+                    if (book) {
+                        book.value = String(choice[1].customer_address_id || '');
+                    }
+                });
             },
 
             /**

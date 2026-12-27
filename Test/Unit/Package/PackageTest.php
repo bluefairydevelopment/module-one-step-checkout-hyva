@@ -268,6 +268,16 @@ class PackageTest extends TestCase
         self::assertStringContainsString(':id="agreementErrorId" :data-osc-error="agreementErrorKey"', $template);
     }
 
+    public function testTheBillingFormHasAChooserOfSavedAddressesForSignedInCustomers(): void
+    {
+        $template = $this->template();
+        $chooser = (int) strpos($template, 'data-osc="billing-address-book-field" x-show="hasBillingAddressBook"');
+        self::assertGreaterThan(0, $chooser);
+        self::assertLessThan(strpos($template, "getChildHtml('address.billing')"), $chooser, 'above the fields it fills');
+        self::assertStringContainsString("useCustomerAddress(target.value, 'billing')", $this->script());
+        self::assertStringContainsString("['billing-address-book', state.billing]", $this->script());
+    }
+
     public function testAnAutomaticAgreementShowsItsNoticeAndAManualOneItsCheckbox(): void
     {
         $template = $this->template();

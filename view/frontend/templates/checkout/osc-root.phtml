@@ -204,6 +204,18 @@ $accordion = $viewModel->isAccordionMode();
                     </label>
                     <div data-osc="billing-form" x-show="billingFormShown" x-cloak>
                         <h3 class="bf-osc__subtitle"><?= $escaper->escapeHtml(__('Billing Address')) ?></h3>
+                        <?php if ($isLoggedIn): ?>
+                            <?php /* Shown only for a cart with nothing to ship, whose one address this is. */ ?>
+                            <div class="bf-osc__field bf-osc__field--full bf-osc__address-book" data-osc="billing-address-book-field" x-show="hasBillingAddressBook" x-cloak>
+                                <label class="bf-osc__label" for="bf-osc-billing-address-book"><?= $escaper->escapeHtml(__('Saved Addresses')) ?></label>
+                                <select class="bf-osc__input" id="bf-osc-billing-address-book" data-osc="billing-address-book">
+                                    <option value=""><?= $escaper->escapeHtml(__('New address')) ?></option>
+                                    <template x-for="row in billingAddressBookRows" :key="row.id">
+                                        <option :value="row.id" :selected="row.selected" x-text="row.label"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        <?php endif; ?>
                         <?= $block->getChildHtml('address.billing') ?>
                     </div>
                 </div>
