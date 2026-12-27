@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+#
+# pre-push for BlueFairy One Step Checkout. The base, Hyva and GraphQL repositories carry the same
+# file: change all three together. Each repository is one package, at its root.
+#
+# TWO JOBS, and both can refuse a push:
+#
+#   1. A BRANCH push that brings new commits must change CHANGELOG.md.
+#
+#   2. A TAG push is a release, and is allowed by a RECORDED VERDICT and by nothing else. The test
+#      server gates the tree on both edition pairs, Open Source (249 248) and Adobe Commerce
+#      (249c 248c). The release tool writes the outcome to a file and names that file in
+#      RIG_VERDICT when it pushes the tag. The file must name the TREE of the tag (not the commit: a
+#      squash merge makes a new commit with the same tree) and carry both pairs GREEN.
+#
+#      A documentation-only release names no pairs: the release tool says "docs-only" and what it
+#      compared with. That claim is worked out again here (judge_docs_only).
+#
+# INSTALL, once per clone:
+#
+#     git config core.hooksPath .githooks
+#
+# Test/Unit/Package/TheReleaseGateIsArmedTest fails until that is done.
+#
+# NOTHING HEAVY RUNS HERE: no phpunit, phpcs or phpstan, and no local Magento is read. There is no
+# local way to replace a missing verdict. The one thing asked over the network is which release tags the
+# remote has (released_at): anybody can make a tag here, so one that exists only here proves nothing.
+#
+# CONTROL: scripts/tests/test-pre-push-verdict.sh drives this file as git does and shows every
+# refusal. Run it on the test server whenever this file changes.
+#
+# NOT A SERVER-SIDE CONTROL: `git push --no-verify`, an unwired clone and a tag made on GitHub's
+# website all pass it by. It stops the honest mistake.
+#
+# Neither .githooks/ nor scripts/ ships: see .gitattributes.
+
+set -u
+
+z40=0000000000000000000000000000000000000000
+
+# Git runs this file with the name and the address of the remote. Kept now: "$@" is used again below. A
+# push to an address has it for a name too, and an address can hold a password, so it is never printed.
+push_url=${2:-}
+push_name=${1:-}
+case "$push_name" in ""|*[:/@]*) push_name="the remote" ;; esac
+
+# What a GREEN line may count after its pair. Anything else there ("removed ...", "not a verdict")
+# makes it no release verdict.
+counts='(; [0-9]+ (skipped allow-listed|cases with 0 assertions))*'
+
+# The judge_ functions and released_at print "ok", or the reason to refuse. Only the word ok lets a tag through, so
+# a check that breaks off half-way refuses.
+
+# judge_gated_runs <base> <os-run> <ee-run>: do the two named gate runs show <base> gated clean and GREEN,
+# with lint blocking, on both pairs? The records are in RIG_GATE_RUNS, which the release tool sets on its
+# push.
+judge_gated_runs() {
+    local base=$1 os=${2:-} ee=${3:-} run want sum last
+    [ -n "${RIG_GATE_RUNS:-}" ] || { echo "RIG_GATE_RUNS is not set"; return; }
+    [ -n "$os" ] && [ -n "$ee" ] || { echo "the verdict names no two runs"; return; }
+    for run in "$os:249 248" "$ee:249c 248c"; do
+        want=${run#*:}; run=${run%%:*}
+        case "$run" in *[!0-9-]*|"") echo "run name $run is not a run"; return ;; esac
+        sum="$RIG_GATE_RUNS/$run/summary"
+        [ -r "$sum" ] || { echo "no record for run $run"; return; }
+        last=$(tail -n 1 "$sum")
+        printf '%s\n' "$last" | grep -qE "^VERDICT GREEN \\(installs ${want}${counts}\\)\$" \
+            || { echo "run $run is not GREEN on $want"; return; }
+        if printf '%s\n' "$last" | grep -q 'skipped allow-listed' && ! skips_approved; then
+            echo "run $run skipped tests and no approval is on record"; return
+        fi
+        grep -qx 'info lint mode: block' "$sum" || { echo "run $run did not block on lint"; return; }
+        awk -v s="$base" '$1=="info" && $2=="tree" && $4=="HEAD" && $5==s && $6=="dirty=0" {f=1} END {exit !f}' "$sum" \
+            || { echo "run $run did not gate ${base} clean"; return; }
+    done
+    echo ok
+}
+
+# skips_approved: does the release record the verdict names hold an approval of skipped tests?
+skips_approved() {
+    local record
+    record=$(sed -n 's/^release-record //p' "$RIG_VERDICT" | head -n 1)
+    [ -n "$record" ] && [ -r "$record/summary" ] || return 1
+    grep -qE '^info release skips-approved Jennifer 20[0-9]{2}-[0-9]{2}-[0-9]{2}: +[^ ]' "$record/summary"
+}
+
+# shipped_at <commit>: "<blob><TAB><path>" for each file `git archive` puts in the package there.
+# A name git cannot look up (tar prints some characters as codes) gets the commit instead, so it counts
+# as changed and never as the same.
+shipped_at() {
+    local f
+    git archive --format=tar "$1" | tar -tf - | grep -v -e '/$' -e '^$' |
+        while IFS= read -r f; do printf '%s\t%s\n' "$(git rev-parse -q --verify "$1:$f" || echo "$1")" "$f"; done | sort
+}
+
+# shipped_changes <base> <head>: the files that differ between what ships at the two, one per line. A
+# file that starts or stops shipping is a change, and so is any .gitattributes, which decides what
+# ships. --no-renames, or a moved file is named by its new path alone.
+shipped_changes() {
+    comm -3 <(shipped_at "$1") <(shipped_at "$2") | awk -F '\t' '{ print $NF }' | sort -u
+    git diff --no-renames --name-only "$1" "$2" | grep -E '(^|/)\.gitattributes$' || true
+}
+
+# released_at <commit>: does the remote this push goes to have a release tag at that very commit?
+# An annotated tag is listed twice: the line that ends in ^{} has its commit. No answer in time is no.
+released_at() {
+    local want=$1 seconds=${RIG_REMOTE_SECONDS:-20} tags
+    # 0 would mean no limit at all.
+    case "$seconds" in ""|0*|*[!0-9]*) seconds=20 ;; esac
+    [ -n "$push_url" ] || { echo "cannot be checked: git named no remote"; return; }
+    # An alarm outlives exec and ends git. macOS has no timeout command.
+    tags=$(GIT_TERMINAL_PROMPT=0 perl -e 'alarm shift; exec @ARGV or exit 127' "$seconds" \
+        git ls-remote --tags -- "$push_url" </dev/null 2>/dev/null) \
+        || { echo "cannot be checked: $push_name gave no list of its tags within $seconds seconds"; return; }
+    printf '%s\n' "$tags" | grep -qE "^${want}[[:space:]]refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+(\\^\\{\\})?\$" \
+        || { echo "is not a release tag on $push_name"; return; }
+    echo ok
+}
+
+# judge_docs_only <tag-sha>: does the claim of a documentation-only release hold? Two cases, as the
+# release tool writes them:
+#   no scope       every file changed since the previous release tag, on the remote, is documentation;
+#   scope shipped  the same for the files that SHIP, since a commit whose two gate runs are shown.
+#
+# DOCUMENTATION is a file in docs/ of a type that is only read, a Markdown file in the package root, and
+# README and LICENSE there. Nothing deeper counts: Model/Docs/X.php is a class, and a picture under
+# view/ is a part of a page.
+judge_docs_only() {
+    local head=$1 base scope runs changed other gated released
+    local docs='^docs/.*\.(md|txt|pdf|png|jpe?g|gif|svg|webp)$|^[^/]+\.md$|^(README|LICENSE)(\.(txt|pdf))?$'
+    base=$(awk '$1 == "docs-only-base" { print $2; exit }' "$RIG_VERDICT")
+    scope=$(awk '$1 == "docs-only-scope" { print $2; exit }' "$RIG_VERDICT")
+    runs=$(awk '$1 == "docs-only-runs" { print $2, $3; exit }' "$RIG_VERDICT")
+    [ -n "$base" ] || { echo "it names no base"; return; }
+    git rev-parse -q --verify "$base^{commit}" >/dev/null || { echo "its base $base cannot be read"; return; }
+    git merge-base --is-ancestor "$base" "$head" 2>/dev/null || { echo "its base $base is not an ancestor of the tag"; return; }
+    case "$scope" in
+        shipped)
+            # $runs is two words on purpose.
+            # shellcheck disable=SC2086
+            gated=$(judge_gated_runs "$base" $runs)
+            [ "$gated" = ok ] || { echo "its base $base is not shown gated: $gated"; return; }
+            # Nothing changed is fine here, but only where something ships: an archive that cannot be
+            # read looks the same as one that did not change.
+            [ -n "$(shipped_at "$head")" ] || { echo "the tag ships no files"; return; }
+            changed=$(shipped_changes "$base" "$head")
+            ;;
+        "")
+            # A release tag, because nothing else shows that the base was ever gated.
+            released=$(released_at "$(git rev-parse "$base^{commit}")")
+            [ "$released" = ok ] || { echo "its base $base ${released:-cannot be checked}"; return; }
+            changed=$(git diff --no-renames --name-only "$base" "$head") || { echo "its base $base cannot be read"; return; }
+            [ -n "$changed" ] || { echo "nothing changed since $base"; return; }
+            ;;
+        *) echo "it has an unknown scope, $scope"; return ;;
+    esac
+    other=$(printf '%s\n' "$changed" | grep -v '^$' | grep -vE "$docs" | head -n 3 | tr '\n' ' ')
+    [ -z "$other" ] || { echo "files other than documentation changed since $base: $other"; return; }
+    echo ok
+}
+
+# judge_verdict <tag-sha>: does RIG_VERDICT allow this tag?
+judge_verdict() {
+    local want_tree got_tree trees not_green pair docs
+    [ -n "${RIG_VERDICT:-}" ] || { echo "RIG_VERDICT is not set, so nothing vouches for this tree."; return; }
+    [ -f "$RIG_VERDICT" ] && [ -r "$RIG_VERDICT" ] || { echo "RIG_VERDICT names $RIG_VERDICT, which cannot be read."; return; }
+    want_tree=$(git rev-parse -q --verify "$1^{tree}") || { echo "the tree of the tag cannot be read."; return; }
+    trees=$(grep -c '^tree ' "$RIG_VERDICT")
+    [ "$trees" = 1 ] || { echo "the verdict names $trees trees; it must name exactly one."; return; }
+    got_tree=$(awk '$1 == "tree" { print $2; exit }' "$RIG_VERDICT")
+    [ "$got_tree" = "$want_tree" ] \
+        || { echo "the verdict is for tree $got_tree, but the tag is tree $want_tree; it does not vouch for what is being pushed."; return; }
+    not_green=$(grep '^verdict ' "$RIG_VERDICT" | grep -vc '^verdict VERDICT GREEN ')
+    [ "$not_green" = 0 ] || { echo "the verdict carries $not_green line(s) that are not GREEN; one refuses the release."; return; }
+    if grep -qx 'docs-only 1' "$RIG_VERDICT"; then
+        docs=$(judge_docs_only "$1")
+        [ "$docs" = ok ] || { echo "the verdict claims a documentation-only release, but $docs."; return; }
+        echo ok
+        return
+    fi
+    for pair in "249 248" "249c 248c"; do
+        grep -qE "^verdict VERDICT GREEN \\(installs ${pair}${counts}\\)\$" "$RIG_VERDICT" \
+            || { echo "the verdict carries no GREEN pair (installs $pair); a release needs both '249 248' and '249c 248c'."; return; }
+    done
+    if grep -q '^verdict .*skipped allow-listed' "$RIG_VERDICT" && ! skips_approved; then
+        echo "the gate skipped tests, and the release record holds no approval for that."
+        return
+    fi
+    echo ok
+}
+
+refuse_tag() {
+    {
+        echo ""
+        echo "  Tag push refused: $1"
+        echo ""
+        echo "  A tag is a release, and a release is gated on the test server, never on this machine."
+        echo "  Use the release tool's tag command (Developer Handbook): it gates the tree on both edition"
+        echo "  pairs and pushes the tag with the verdict it recorded. By hand that is:"
+        echo ""
+        echo "    gate both pairs, then RIG_VERDICT=<file> git push origin <tag>"
+        echo ""
+    } >&2
+    exit 1
+}
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+has_commits=false
+changelog_updated=false
+tags_pushed=""
+tag_shas=""
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ "$local_sha" = "$z40" ] && continue
+
+    # A tag is known by WHERE IT LANDS: `git push origin HEAD:refs/tags/v1.2.3` has HEAD as its local
+    # ref. Every tag is kept, not the last one: `git push --tags` can carry several.
+    case "$remote_ref" in
+        refs/tags/*)
+            tags_pushed="${tags_pushed} ${remote_ref#refs/tags/}"
+            tag_shas="${tag_shas} ${local_sha}"
+            continue
+            ;;
+    esac
+
+    # The remote may have moved to a commit this clone does not have: then only what is new here counts.
+    if [ "$remote_sha" != "$z40" ] && ! git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+        remote_sha=$z40
+    fi
+    if [ "$remote_sha" = "$z40" ]; then
+        # One diff-tree PER COMMIT: given several, it compares them with each other. --root, or the
+        # first commit of a repository names no files.
+        new_commits=$(git log --format=%H "$local_sha" --not --remotes 2>/dev/null)
+        [ -n "$new_commits" ] || continue
+        changed=$(for c in $new_commits; do git diff-tree --no-commit-id -r --root --name-only "$c"; done)
+    else
+        changed=$(git diff --name-only "$remote_sha" "$local_sha")
+        [ -n "$changed" ] || continue
+    fi
+
+    has_commits=true
+    if printf '%s\n' "$changed" | grep -qx 'CHANGELOG\.md'; then
+        changelog_updated=true
+    fi
+done
+
+if $has_commits && ! $changelog_updated; then
+    {
+        echo ""
+        echo "  Push rejected: CHANGELOG.md has not been updated."
+        echo "  Add an entry to CHANGELOG.md for what this changes, and commit it."
+        echo ""
+    } >&2
+    exit 1
+fi
+
+[ -n "$tags_pushed" ] || exit 0
+
+# shellcheck disable=SC2086
+set -- $tag_shas
+[ "$#" -eq 1 ] || refuse_tag "$# tags are being pushed (${tags_pushed# }); a verdict vouches for one tree, so push exactly one."
+printf '%s\n' "${tags_pushed# }" | grep -qE '^v?[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$' \
+    || refuse_tag "${tags_pushed# } is not a version (x.y.z)."
+judged=$(judge_verdict "$1")
+[ "$judged" = ok ] || refuse_tag "${judged:-the verdict could not be judged.}"
+
+{
+    echo "pre-push: recorded verdict accepted for tree $(git rev-parse "$1^{tree}")"
+    grep -E '^(verdict|run|docs-only-base|docs-only-runs) ' "$RIG_VERDICT" | sed 's/^/pre-push:   /'
+} >&2
+exit 0

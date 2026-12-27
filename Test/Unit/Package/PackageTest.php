@@ -38,7 +38,7 @@ class PackageTest extends TestCase
         self::assertSame('bluefairy/module-one-step-checkout-hyva', $composer['name']);
         self::assertSame(['MIT'], $composer['license']);
         // The first version whose core has showFirstError() and focusCoupon().
-        self::assertSame('^1.0.4', $composer['require']['bluefairy/module-one-step-checkout']);
+        self::assertSame('^1.0.5', $composer['require']['bluefairy/module-one-step-checkout']);
         self::assertStringStartsWith('MIT License', (string) file_get_contents(self::ROOT . '/LICENSE.txt'));
         self::assertSame('', $composer['autoload']['psr-4']['BlueFairy\\OneStepCheckoutHyva\\']);
         self::assertArrayHasKey('bluefairy/module-one-step-checkout', $composer['require']);
@@ -221,12 +221,94 @@ class PackageTest extends TestCase
         preg_match_all('/\bBlueFairyOscCore\.([A-Za-z]+)\b/', $this->script(), $calls);
         $called = array_values(array_unique($calls[1]));
         sort($called);
-        self::assertSame(['createCheckout', 'focusCoupon', 'showFirstError', 'typedInputs'], $called);
+        self::assertSame(['createCheckout', 'focusCoupon', 'focusSection', 'focusShipping', 'markRequired', 'showFirstError', 'showSection', 'typedInputs'], $called);
         $exports = substr($core, (int) strrpos($core, "\n    return {"));
         foreach ($called as $name) {
             $line = '/^\s+' . $name . ': ' . $name . '\b/m';
             self::assertMatchesRegularExpression($line, $exports, 'osc-core.js exports ' . $name);
         }
+    }
+
+    public function testTheAccordionHasAnArrowInEveryHeadingAndContinueInEverySectionButTheLast(): void
+    {
+        $template = $this->template();
+        preg_match_all('/data-osc-toggle="([a-z-]+)".*?<\/button>/s', $template, $headings);
+        self::assertSame(['contact', 'shipping', 'shipping-method', 'payment', 'review'], $headings[1]);
+        foreach ($headings[0] as $heading) {
+            self::assertStringContainsString('<span class="bf-osc__arrow" aria-hidden="true"></span></button>', $heading);
+            // One section is always open: pressing the open one's heading does nothing, and it says so.
+            self::assertSame(1, preg_match('/:aria-expanded="([A-Za-z]+)" :aria-disabled="\\1"/', $heading), $heading);
+        }
+        preg_match_all(
+            '/<\?php if \(\$accordion\): \?>\s*<button type="button"[^>]*data-osc-continue="([a-z-]+)" @click="continueSection">/',
+            $template,
+            $buttons
+        );
+        self::assertSame(['contact', 'shipping', 'shipping-method', 'payment'], $buttons[1], 'in the accordion only');
+        self::assertSame(4, substr_count($template, 'data-osc-continue='), 'and nowhere without it');
+    }
+
+    public function testTheOrderTotalStandsAboveTheButtonOutsideTheOptionalSummary(): void
+    {
+        $template = $this->template();
+        $total = (int) strpos($template, 'data-osc="order-total"');
+        self::assertGreaterThan(0, $total);
+        self::assertLessThan(strpos($template, 'data-osc="place-order"'), $total);
+        self::assertLessThan(strpos($template, '$viewModel->showOrderSummary()'), $total);
+        // Alpine would write the live text again on every keystroke, and a screen reader would say it again.
+        self::assertStringContainsString('data-osc="live" role="status" aria-live="polite"></div>', $template);
+    }
+
+    public function testEveryFieldThatCanBeRefusedPointsAtItsMessage(): void
+    {
+        $template = $this->template();
+        self::assertStringContainsString('aria-describedby="bf-osc-po-number-error"', $template);
+        self::assertStringContainsString('id="bf-osc-po-number-error" data-osc-error="poNumber"', $template);
+        self::assertStringContainsString(':aria-describedby="agreementErrorId"', $template);
+        self::assertStringContainsString(':id="agreementErrorId" :data-osc-error="agreementErrorKey"', $template);
+    }
+
+    public function testTheCouponFieldIsTiedToTheNoteAboutALostCoupon(): void
+    {
+        $template = $this->template();
+        self::assertStringContainsString('aria-describedby="bf-osc-coupon-error bf-osc-coupon-note"', $template);
+        self::assertStringContainsString(
+            'id="bf-osc-coupon-note" data-osc="coupon-note" x-show="hasCouponNote" x-text="couponNote" x-cloak>',
+            $template
+        );
+    }
+
+    public function testAnOpenedSectionIsBroughtOnScreenBeforeAMessageIs(): void
+    {
+        // Asked for on the next frame itself: through onceShown() it would come after showFirstError() and move the
+        // page away from the message.
+        self::assertMatchesRegularExpression(
+            '/window\.requestAnimationFrame\(function \(\) \{\s+window\.BlueFairyOscCore\.showSection\(self\.\$root, state\.activeSection\);/',
+            $this->script()
+        );
+    }
+
+    public function testEveryLabelledFieldThatCanBeRefusedHasAPlaceForItsMark(): void
+    {
+        $template = $this->template();
+        foreach (['email', 'account', 'poNumber'] as $key) {
+            self::assertStringContainsString('<span class="bf-osc__mark" data-osc-mark="' . $key . '"></span></label>', $template);
+        }
+        self::assertStringContainsString('<span class="bf-osc__mark" :data-osc-mark="agreementErrorKey"></span>', $template);
+        self::assertStringContainsString('data-osc="account-password" aria-required="true"', $template);
+        $note = (int) strpos($template, 'data-osc="required-note"');
+        self::assertGreaterThan(0, $note);
+        self::assertLessThan(strpos($template, 'data-osc-section="contact"'), $note, 'said above the first form');
+    }
+
+    public function testTheBillingFormHasAChooserOfSavedAddressesForSignedInCustomers(): void
+    {
+        $template = $this->template();
+        $chooser = (int) strpos($template, 'data-osc="billing-address-book-field" x-show="hasBillingAddressBook"');
+        self::assertGreaterThan(0, $chooser);
+        self::assertLessThan(strpos($template, "getChildHtml('address.billing')"), $chooser, 'above the fields it fills');
+        self::assertStringContainsString("useCustomerAddress(target.value, 'billing')", $this->script());
+        self::assertStringContainsString("['billing-address-book', state.billing]", $this->script());
     }
 
     public function testAnAutomaticAgreementShowsItsNoticeAndAManualOneItsCheckbox(): void

@@ -34,20 +34,32 @@ $accordion = $viewModel->isAccordionMode();
 
     <div class="bf-osc__main">
         <div class="bf-osc__error" data-osc="global-error" role="alert" tabindex="-1" x-show="hasGlobalError" x-text="globalError" x-cloak></div>
+        <?php /* The way on from that message: a customer who has been signed out, a cart that could not be read. */ ?>
+        <?php if ($isLoggedIn): ?>
+            <p class="bf-osc__note bf-osc__way-on" data-osc="sign-in-again" x-show="signedOut" x-cloak>
+                <a href="<?= $escaper->escapeUrl($viewModel->getLoginUrl()) ?>"><?= $escaper->escapeHtml(__('Sign in')) ?></a>
+            </p>
+        <?php endif; ?>
+        <p class="bf-osc__way-on" data-osc="reload" x-show="reloadOffered" x-cloak>
+            <button type="button" class="bf-osc__button bf-osc__button--secondary" data-osc="reload-page" @click="reloadPage"><?= $escaper->escapeHtml(__('Reload')) ?></button>
+        </p>
+        <?php /* What a screen reader is told about the total: written by the component, only when it changes. */ ?>
+        <div class="bf-osc__live" data-osc="live" role="status" aria-live="polite"></div>
+        <p class="bf-osc__note bf-osc__required-note" data-osc="required-note"><?= $escaper->escapeHtml(__('Fields marked * are required.')) ?></p>
 
         <?php if (!$isLoggedIn): ?>
             <section class="bf-osc__section" data-osc-section="contact">
                 <h2 class="bf-osc__section-title">
                     <?php if ($accordion): ?>
                     <button type="button" class="bf-osc__section-toggle" data-osc-toggle="contact" aria-controls="bf-osc-section-contact"
-                            :aria-expanded="contactExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Contact')) ?></button>
+                            :aria-expanded="contactExpanded" :aria-disabled="contactExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Contact')) ?><span class="bf-osc__arrow" aria-hidden="true"></span></button>
                 <?php else: ?>
                     <span class="bf-osc__section-toggle"><?= $escaper->escapeHtml(__('Contact')) ?></span>
                 <?php endif; ?>
                 </h2>
                 <div class="bf-osc__section-body" id="bf-osc-section-contact" x-show="contactOpen">
                     <div class="bf-osc__field bf-osc__field--full">
-                        <label class="bf-osc__label" for="bf-osc-email"><?= $escaper->escapeHtml(__('Email Address')) ?></label>
+                        <label class="bf-osc__label" for="bf-osc-email"><?= $escaper->escapeHtml(__('Email Address')) ?> <span class="bf-osc__mark" data-osc-mark="email"></span></label>
                         <input class="bf-osc__input" type="email" id="bf-osc-email" name="email" maxlength="254"
                                autocomplete="email" data-osc="email" aria-required="true" aria-describedby="bf-osc-email-error" @blur="checkAccount" @change="checkAccount"/>
                         <div class="bf-osc__field-error" id="bf-osc-email-error" data-osc-error="email" role="alert"></div>
@@ -59,9 +71,9 @@ $accordion = $viewModel->isAccordionMode();
                                 <?= $escaper->escapeHtml(__('You already have an account with us. Sign in, or continue as a guest.')) ?>
                             </p>
                             <?php if ($account['inline']): ?>
-                                <label class="bf-osc__label" for="bf-osc-account-password"><?= $escaper->escapeHtml(__('Password')) ?></label>
+                                <label class="bf-osc__label" for="bf-osc-account-password"><?= $escaper->escapeHtml(__('Password')) ?> <span class="bf-osc__mark" data-osc-mark="account"></span></label>
                                 <input class="bf-osc__input" type="password" id="bf-osc-account-password" autocomplete="current-password"
-                                       data-osc="account-password" aria-describedby="bf-osc-account-note bf-osc-account-error"
+                                       data-osc="account-password" aria-required="true" aria-describedby="bf-osc-account-note bf-osc-account-error"
                                        @keydown.enter.prevent="signIn"/>
                                 <div class="bf-osc__field-error" id="bf-osc-account-error" data-osc-error="account" role="alert"></div>
                                 <p class="bf-osc__note">
@@ -81,6 +93,10 @@ $accordion = $viewModel->isAccordionMode();
                         <?= $escaper->escapeHtml(__('Already have an account?')) ?>
                         <a href="<?= $escaper->escapeUrl($viewModel->getLoginUrl()) ?>"><?= $escaper->escapeHtml(__('Sign in')) ?></a>
                     </p>
+                    <?php if ($accordion): ?>
+                        <button type="button" class="bf-osc__button bf-osc__button--secondary bf-osc__continue"
+                                data-osc-continue="contact" @click="continueSection"><?= $escaper->escapeHtml(__('Continue')) ?></button>
+                    <?php endif; ?>
                 </div>
             </section>
         <?php endif; ?>
@@ -89,7 +105,7 @@ $accordion = $viewModel->isAccordionMode();
             <h2 class="bf-osc__section-title">
                 <?php if ($accordion): ?>
                     <button type="button" class="bf-osc__section-toggle" data-osc-toggle="shipping" aria-controls="bf-osc-section-shipping"
-                            :aria-expanded="shippingExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Shipping Address')) ?></button>
+                            :aria-expanded="shippingExpanded" :aria-disabled="shippingExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Shipping Address')) ?><span class="bf-osc__arrow" aria-hidden="true"></span></button>
                 <?php else: ?>
                     <span class="bf-osc__section-toggle"><?= $escaper->escapeHtml(__('Shipping Address')) ?></span>
                 <?php endif; ?>
@@ -113,6 +129,10 @@ $accordion = $viewModel->isAccordionMode();
                         <span><?= $escaper->escapeHtml(__('Save this address in my address book')) ?></span>
                     </label>
                 <?php endif; ?>
+                <?php if ($accordion): ?>
+                    <button type="button" class="bf-osc__button bf-osc__button--secondary bf-osc__continue"
+                            data-osc-continue="shipping" @click="continueSection"><?= $escaper->escapeHtml(__('Continue')) ?></button>
+                <?php endif; ?>
             </div>
         </section>
 
@@ -120,7 +140,7 @@ $accordion = $viewModel->isAccordionMode();
             <h2 class="bf-osc__section-title">
                 <?php if ($accordion): ?>
                     <button type="button" class="bf-osc__section-toggle" data-osc-toggle="shipping-method" aria-controls="bf-osc-section-shipping-method"
-                            :aria-expanded="shippingMethodExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Shipping Method')) ?></button>
+                            :aria-expanded="shippingMethodExpanded" :aria-disabled="shippingMethodExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Shipping Method')) ?><span class="bf-osc__arrow" aria-hidden="true"></span></button>
                 <?php else: ?>
                     <span class="bf-osc__section-toggle"><?= $escaper->escapeHtml(__('Shipping Method')) ?></span>
                 <?php endif; ?>
@@ -128,6 +148,8 @@ $accordion = $viewModel->isAccordionMode();
             <div class="bf-osc__section-body" id="bf-osc-section-shipping-method" x-show="shippingMethodOpen">
                 <div class="bf-osc__options" data-osc="shipping-methods" role="radiogroup" aria-label="<?= $escaper->escapeHtmlAttr(__('Shipping Method')) ?>">
                     <p class="bf-osc__empty" x-show="noShippingRows" x-text="shippingEmptyText"></p>
+                    <button type="button" class="bf-osc__button bf-osc__button--secondary bf-osc__retry" data-osc="shipping-retry"
+                            x-show="shippingFailed" x-cloak @click="retryShipping"><?= $escaper->escapeHtml(__('Try again')) ?></button>
                     <template x-for="row in shippingRows" :key="row.code">
                         <label :class="optionClass">
                             <input type="radio" name="bf-osc-shipping-method" :value="row.code" :checked="row.selected"/>
@@ -137,6 +159,10 @@ $accordion = $viewModel->isAccordionMode();
                     </template>
                 </div>
                 <div class="bf-osc__field-error" data-osc-error="shippingMethod" role="alert"></div>
+                <?php if ($accordion): ?>
+                    <button type="button" class="bf-osc__button bf-osc__button--secondary bf-osc__continue"
+                            data-osc-continue="shipping-method" @click="continueSection"><?= $escaper->escapeHtml(__('Continue')) ?></button>
+                <?php endif; ?>
             </div>
         </section>
 
@@ -144,7 +170,7 @@ $accordion = $viewModel->isAccordionMode();
             <h2 class="bf-osc__section-title">
                 <?php if ($accordion): ?>
                     <button type="button" class="bf-osc__section-toggle" data-osc-toggle="payment" aria-controls="bf-osc-section-payment"
-                            :aria-expanded="paymentExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Payment')) ?></button>
+                            :aria-expanded="paymentExpanded" :aria-disabled="paymentExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Payment')) ?><span class="bf-osc__arrow" aria-hidden="true"></span></button>
                 <?php else: ?>
                     <span class="bf-osc__section-toggle"><?= $escaper->escapeHtml(__('Payment')) ?></span>
                 <?php endif; ?>
@@ -160,10 +186,10 @@ $accordion = $viewModel->isAccordionMode();
                             <?php /* x-if, not x-show: the field has an id, and it must exist once, on the selected row only. */ ?>
                             <template x-if="rowNeedsPoNumber">
                                 <span class="bf-osc__option-extra">
-                                    <label class="bf-osc__label" for="bf-osc-po-number"><?= $escaper->escapeHtml(__('Purchase Order Number')) ?></label>
+                                    <label class="bf-osc__label" for="bf-osc-po-number"><?= $escaper->escapeHtml(__('Purchase Order Number')) ?> <span class="bf-osc__mark" data-osc-mark="poNumber"></span></label>
                                     <input class="bf-osc__input" type="text" id="bf-osc-po-number" maxlength="32" autocomplete="off"
-                                           data-osc="po-number" aria-required="true"/>
-                                    <span class="bf-osc__field-error" data-osc-error="poNumber" role="alert"></span>
+                                           data-osc="po-number" aria-required="true" aria-describedby="bf-osc-po-number-error"/>
+                                    <span class="bf-osc__field-error" id="bf-osc-po-number-error" data-osc-error="poNumber" role="alert"></span>
                                 </span>
                             </template>
                         </label>
@@ -179,9 +205,25 @@ $accordion = $viewModel->isAccordionMode();
                     </label>
                     <div data-osc="billing-form" x-show="billingFormShown" x-cloak>
                         <h3 class="bf-osc__subtitle"><?= $escaper->escapeHtml(__('Billing Address')) ?></h3>
+                        <?php if ($isLoggedIn): ?>
+                            <?php /* Shown only for a cart with nothing to ship, whose one address this is. */ ?>
+                            <div class="bf-osc__field bf-osc__field--full bf-osc__address-book" data-osc="billing-address-book-field" x-show="hasBillingAddressBook" x-cloak>
+                                <label class="bf-osc__label" for="bf-osc-billing-address-book"><?= $escaper->escapeHtml(__('Saved Addresses')) ?></label>
+                                <select class="bf-osc__input" id="bf-osc-billing-address-book" data-osc="billing-address-book">
+                                    <option value=""><?= $escaper->escapeHtml(__('New address')) ?></option>
+                                    <template x-for="row in billingAddressBookRows" :key="row.id">
+                                        <option :value="row.id" :selected="row.selected" x-text="row.label"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        <?php endif; ?>
                         <?= $block->getChildHtml('address.billing') ?>
                     </div>
                 </div>
+                <?php if ($accordion): ?>
+                    <button type="button" class="bf-osc__button bf-osc__button--secondary bf-osc__continue"
+                            data-osc-continue="payment" @click="continueSection"><?= $escaper->escapeHtml(__('Continue')) ?></button>
+                <?php endif; ?>
             </div>
         </section>
 
@@ -189,7 +231,7 @@ $accordion = $viewModel->isAccordionMode();
             <h2 class="bf-osc__section-title">
                 <?php if ($accordion): ?>
                     <button type="button" class="bf-osc__section-toggle" data-osc-toggle="review" aria-controls="bf-osc-section-review"
-                            :aria-expanded="reviewExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Review & Place Order')) ?></button>
+                            :aria-expanded="reviewExpanded" :aria-disabled="reviewExpanded" @click="toggleSection"><?= $escaper->escapeHtml(__('Review & Place Order')) ?><span class="bf-osc__arrow" aria-hidden="true"></span></button>
                 <?php else: ?>
                     <span class="bf-osc__section-toggle"><?= $escaper->escapeHtml(__('Review & Place Order')) ?></span>
                 <?php endif; ?>
@@ -201,7 +243,7 @@ $accordion = $viewModel->isAccordionMode();
                             <label class="bf-osc__label" for="bf-osc-coupon"><?= $escaper->escapeHtml(__('Coupon Code')) ?></label>
                             <div class="bf-osc__inline">
                                 <input class="bf-osc__input" type="text" id="bf-osc-coupon" maxlength="255" autocomplete="off"
-                                       data-osc="coupon-input" aria-describedby="bf-osc-coupon-error"/>
+                                       data-osc="coupon-input" aria-describedby="bf-osc-coupon-error bf-osc-coupon-note"/>
                                 <button type="button" class="bf-osc__button bf-osc__button--secondary" data-osc="coupon-apply" @click="applyCoupon"><?= $escaper->escapeHtml(__('Apply')) ?></button>
                             </div>
                         </div>
@@ -213,6 +255,7 @@ $accordion = $viewModel->isAccordionMode();
                             <button type="button" class="bf-osc__link" data-osc="coupon-remove" aria-describedby="bf-osc-coupon-applied" @click="removeCoupon"><?= $escaper->escapeHtml(__('Remove')) ?></button>
                         </div>
                         <div class="bf-osc__field-error" id="bf-osc-coupon-error" data-osc-error="coupon" role="alert"></div>
+                        <p class="bf-osc__note" id="bf-osc-coupon-note" data-osc="coupon-note" x-show="hasCouponNote" x-text="couponNote" x-cloak></p>
                     </div>
                 <?php endif; ?>
 
@@ -246,16 +289,24 @@ $accordion = $viewModel->isAccordionMode();
                         <div>
                             <div class="bf-osc__agreement-content" :data-osc-agreement-html="agreementContentRef"></div>
                             <label class="bf-osc__check" x-show="agreementIsManual">
-                                <input type="checkbox" :data-osc-agreement="agreement.agreementId" aria-required="true"/>
-                                <span :data-osc-agreement-html="agreementLabelRef"></span>
+                                <input type="checkbox" :data-osc-agreement="agreement.agreementId" aria-required="true" :aria-describedby="agreementErrorId"/>
+                                <span>
+                                    <span :data-osc-agreement-html="agreementLabelRef"></span>
+                                    <span class="bf-osc__mark" :data-osc-mark="agreementErrorKey"></span>
+                                </span>
                             </label>
                             <?php /* An automatic agreement has no checkbox; its text is the notice the shopper reads. */ ?>
                             <span class="bf-osc__note" x-show="agreementIsAutomatic" :data-osc-agreement-html="agreementNoticeRef"></span>
-                            <div class="bf-osc__field-error" :data-osc-error="agreementErrorKey" role="alert"></div>
+                            <div class="bf-osc__field-error" :id="agreementErrorId" :data-osc-error="agreementErrorKey" role="alert"></div>
                         </div>
                     </template>
                 </div>
 
+                <div class="bf-osc__order-total" data-osc="order-total" :aria-busy="totalsBusy" x-show="hasOrderTotal" x-cloak>
+                    <span data-osc="order-total-title" x-text="orderTotalTitle"></span>
+                    <span class="bf-osc__updating" data-osc="totals-updating" x-show="totalsUpdating" x-cloak><?= $escaper->escapeHtml(__('Updating...')) ?></span>
+                    <span class="bf-osc__order-total-value" data-osc="order-total-value" x-text="orderTotalValue"></span>
+                </div>
                 <button type="button" class="bf-osc__button bf-osc__button--primary" data-osc="place-order" disabled :disabled="placeDisabled" @click="placeOrder">
                     <span x-show="notPlacing"><?= $escaper->escapeHtml(__('Place Order')) ?></span>
                     <span x-show="placing" x-cloak><?= $escaper->escapeHtml(__('Placing order...')) ?></span>
@@ -266,7 +317,10 @@ $accordion = $viewModel->isAccordionMode();
 
     <?php if ($viewModel->showOrderSummary()): ?>
         <aside class="bf-osc__summary" aria-label="<?= $escaper->escapeHtmlAttr(__('Order Summary')) ?>">
-            <h2 class="bf-osc__section-title bf-osc__summary-title"><?= $escaper->escapeHtml(__('Order Summary')) ?></h2>
+            <div class="bf-osc__summary-head">
+                <h2 class="bf-osc__section-title"><?= $escaper->escapeHtml(__('Order Summary')) ?></h2>
+                <span class="bf-osc__updating" data-osc="totals-updating" x-show="totalsUpdating" x-cloak><?= $escaper->escapeHtml(__('Updating...')) ?></span>
+            </div>
             <ul class="bf-osc__items" data-osc="summary-items">
                 <template x-for="item in summaryItems" :key="item.id">
                     <li class="bf-osc__item">
@@ -278,7 +332,7 @@ $accordion = $viewModel->isAccordionMode();
                     </li>
                 </template>
             </ul>
-            <dl class="bf-osc__totals" data-osc="summary-totals">
+            <dl class="bf-osc__totals" data-osc="summary-totals" :aria-busy="totalsBusy">
                 <template x-for="total in totalRows" :key="total.code">
                     <div class="bf-osc__total-row">
                         <dt :class="totalClass" x-text="total.title"></dt>

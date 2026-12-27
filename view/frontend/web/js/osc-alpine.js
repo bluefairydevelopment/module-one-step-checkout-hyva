@@ -22,6 +22,7 @@
             checkout: null,
             synced: false,
             hadGlobal: false,
+            openSection: null,
             memoised: null,
 
             init: function () {
@@ -126,6 +127,20 @@
                 }
             },
 
+            /** The Continue button at the end of an accordion section. */
+            continueSection: function (event) {
+                var self = this,
+                    next = this.checkout.continueFrom(event.currentTarget.getAttribute('data-osc-continue'));
+
+                this.onceShown(function () {
+                    if (next) {
+                        window.BlueFairyOscCore.focusSection(self.$root, next);
+                    } else {
+                        window.BlueFairyOscCore.showFirstError(self.$root, self.checkout.state);
+                    }
+                });
+            },
+
             /** In the all-sections layout, remember the section the shopper is working in. */
             onFocusIn: function (event) {
                 var section = event.target.closest('[data-osc-section]');
@@ -148,8 +163,19 @@
             get hasGlobalError() {
                 return !!this.state().errors._global;
             },
+            /** The customer's session has ended: a sign-in link stands below the message. */
+            get signedOut() {
+                return this.version >= 0 && this.checkout.isSignedOut();
+            },
+            /** The cart could not be read: a button to load the page again stands below the message. */
+            get reloadOffered() {
+                return this.version >= 0 && this.checkout.offersReload();
+            },
+            reloadPage: function () {
+                window.location.reload();
+            },
             get placeDisabled() {
-                return this.state().loading || this.state().placing;
+                return this.state().loading || this.state().placing || this.state().loadFailed;
             },
             get placing() {
                 return this.state().placing;
@@ -164,6 +190,13 @@
             },
             get hasAddressBook() {
                 return this.addressBookRows.length > 0;
+            },
+            get billingAddressBookRows() {
+                return this.version >= 0 ? this.checkout.addressBookRows('billing') : [];
+            },
+            /** Only when nothing ships: the billing address is the one address then. */
+            get hasBillingAddressBook() {
+                return this.state().isVirtual && this.billingAddressBookRows.length > 0;
             },
             get billingSame() {
                 return this.state().billingSame;
@@ -232,10 +265,19 @@
                 return this.shippingRows.length === 0;
             },
             get shippingEmptyText() {
-                var state = this.state();
+                return this.version >= 0 ? this.checkout.shippingNote() : '';
+            },
+            get shippingFailed() {
+                return this.version >= 0 && this.checkout.shippingFailed();
+            },
+            retryShipping: function () {
+                var self = this;
 
-                // "None" only once the server has priced an address; before that nothing was asked.
-                return this.checkout.t(state.rated && !state.loading ? 'shipping.none' : 'shipping.empty');
+                this.checkout.retryShipping().then(function () {
+                    self.onceShown(function () {
+                        window.BlueFairyOscCore.focusShipping(self.$root);
+                    });
+                });
             },
             optionClass: function () {
                 return this.row.selected ? 'bf-osc__option bf-osc__option--selected' : 'bf-osc__option';
@@ -246,7 +288,8 @@
                 return this.version >= 0 ? this.memo('payment', this.checkout.paymentRows) : [];
             },
             get noPaymentRows() {
-                return !this.state().loading && this.paymentRows.length === 0;
+                // Without the cart nothing is known about its payment methods.
+                return !this.state().loading && !this.state().loadFailed && this.paymentRows.length === 0;
             },
             rowHasInfo: function () {
                 return this.row.selected && !this.row.isPurchaseOrder && this.row.info !== '';
@@ -286,6 +329,16 @@
             agreementErrorKey: function () {
                 return 'agreement.' + this.agreement.agreementId;
             },
+            agreementErrorId: function () {
+                return 'bf-osc-agreement-' + this.agreement.agreementId + '-error';
+            },
+            /** That the payment method took the coupon away; '' when none did. */
+            get couponNote() {
+                return this.version >= 0 ? this.checkout.couponNote() : '';
+            },
+            get hasCouponNote() {
+                return this.couponNote !== '';
+            },
             get summaryItems() {
                 return this.version >= 0 ? this.memo('items', this.checkout.summaryItems) : [];
             },
@@ -294,6 +347,25 @@
             },
             totalClass: function () {
                 return this.total.grand ? 'bf-osc__grand' : '';
+            },
+            get orderTotal() {
+                return this.version >= 0 ? this.checkout.orderTotal() : null;
+            },
+            get hasOrderTotal() {
+                return !!this.orderTotal;
+            },
+            get orderTotalTitle() {
+                return this.orderTotal ? this.orderTotal.title : '';
+            },
+            get orderTotalValue() {
+                return this.orderTotal ? this.orderTotal.value : '';
+            },
+            /** A request that can change the totals is under way. */
+            get totalsUpdating() {
+                return this.state().busy > 0;
+            },
+            get totalsBusy() {
+                return String(this.totalsUpdating);
             },
 
             // ---- input -----------------------------------------------------------------------------
@@ -340,6 +412,9 @@
                     // again when the server answers, so nothing typed in the meantime is overwritten.
                     this.checkout.useCustomerAddress(target.value);
                     this.syncInputs('shipping');
+                } else if (kind === 'billing-address-book') {
+                    this.checkout.useCustomerAddress(target.value, 'billing');
+                    this.syncInputs('billing');
                 } else if (target.hasAttribute('data-osc-agreement')) {
                     this.checkout.setAgreement(target.getAttribute('data-osc-agreement'), target.checked);
                 } else if (target.tagName === 'SELECT') {
@@ -353,8 +428,9 @@
                 this.checkout.applyCoupon().then(function () {
                     var input = self.$root.querySelector('[data-osc="coupon-input"]');
 
-                    if (!self.checkout.state.errors.coupon && input) {
-                        input.value = '';
+                    if (input) {
+                        // Empty once the code is applied; as typed when it was not.
+                        input.value = self.checkout.state.couponInput;
                     }
                     self.onceShown(function () {
                         window.BlueFairyOscCore.focusCoupon(self.$root, self.checkout.state);
@@ -430,6 +506,16 @@
                         self.mountPaymentHosts();
                     });
                 }
+                if (this.checkout.config.accordionMode && !state.loading && this.openSection !== state.activeSection) {
+                    if (this.openSection) {
+                        // On the frame the section is shown in, and asked for now: before what onceShown() puts there,
+                        // so that a message to be shown has the last word.
+                        window.requestAnimationFrame(function () {
+                            window.BlueFairyOscCore.showSection(self.$root, state.activeSection);
+                        });
+                    }
+                    this.openSection = state.activeSection;
+                }
                 // Take the keyboard to a new message only when it is not in use, as the Luma view does.
                 if (
                     state.errors._global &&
@@ -454,14 +540,52 @@
                 }
                 this.drawRegion('shipping');
                 this.drawRegion('billing');
+                this.syncChoices();
                 this.syncPoNumber();
+                this.drawAnnouncement();
                 this.drawErrors();
                 this.drawAccount();
                 this.drawAgreementTexts();
+                window.BlueFairyOscCore.markRequired(this.$root, this.checkout);
             },
 
             mountPaymentHosts: function () {
                 this.checkout.mountPaymentHosts(this.$root.querySelector('[data-osc="payment-hosts"]'));
+            },
+
+            /**
+             * Show the choices as the state has them. Alpine sets them when a row or a flag changes; a choice the
+             * core did not take (an order is on its way) changes neither, and would stay as it was clicked.
+             */
+            syncChoices: function () {
+                var root = this.$root,
+                    state = this.checkout.state,
+                    same = root.querySelector('[data-osc="billing-same"]');
+
+                [
+                    ['bf-osc-shipping-method', state.shippingMethod],
+                    ['bf-osc-payment-method', state.paymentMethod]
+                ].forEach(function (group) {
+                    Array.prototype.forEach.call(
+                        root.querySelectorAll('input[name="' + group[0] + '"]'),
+                        function (radio) {
+                            radio.checked = radio.value === group[1];
+                        }
+                    );
+                });
+                if (same) {
+                    same.checked = state.billingSame;
+                }
+                [
+                    ['address-book', state.shipping],
+                    ['billing-address-book', state.billing]
+                ].forEach(function (choice) {
+                    var book = root.querySelector('[data-osc="' + choice[0] + '"]');
+
+                    if (book) {
+                        book.value = String(choice[1].customer_address_id || '');
+                    }
+                });
             },
 
             /**
@@ -538,9 +662,27 @@
                 return self;
             },
 
+            /** Written only when it changes: the same text written again is announced again. */
+            drawAnnouncement: function () {
+                var live = this.$root.querySelector('[data-osc="live"]'),
+                    text = this.checkout.state.announcement;
+
+                if (live && live.textContent !== text) {
+                    live.textContent = text;
+                }
+            },
+
             drawErrors: function () {
                 var errors = this.checkout.state.errors,
                     root = this.$root;
+
+                function markInvalid(field, isInvalid) {
+                    if (isInvalid) {
+                        field.setAttribute('aria-invalid', 'true');
+                    } else {
+                        field.removeAttribute('aria-invalid');
+                    }
+                }
 
                 Array.prototype.forEach.call(root.querySelectorAll('[data-osc-error]'), function (node) {
                     var message = errors[node.getAttribute('data-osc-error')] || '';
@@ -557,14 +699,12 @@
                 ].forEach(function (pair) {
                     var input = root.querySelector(pair[0]);
 
-                    if (!input) {
-                        return;
+                    if (input) {
+                        markInvalid(input, errors[pair[1]]);
                     }
-                    if (errors[pair[1]]) {
-                        input.setAttribute('aria-invalid', 'true');
-                    } else {
-                        input.removeAttribute('aria-invalid');
-                    }
+                });
+                Array.prototype.forEach.call(root.querySelectorAll('[data-osc-agreement]'), function (box) {
+                    markInvalid(box, errors['agreement.' + box.getAttribute('data-osc-agreement')]);
                 });
                 Array.prototype.forEach.call(this.$root.querySelectorAll('[data-osc-address]'), function (form) {
                     var type = form.getAttribute('data-osc-address');
@@ -573,11 +713,7 @@
                         var field = input.getAttribute('data-osc-input');
 
                         field = field === 'region_id' ? 'region' : field;
-                        if (errors[type + '.' + field]) {
-                            input.setAttribute('aria-invalid', 'true');
-                        } else {
-                            input.removeAttribute('aria-invalid');
-                        }
+                        markInvalid(input, errors[type + '.' + field]);
                     });
                 });
             },
