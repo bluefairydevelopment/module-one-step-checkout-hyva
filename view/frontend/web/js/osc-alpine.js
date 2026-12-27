@@ -22,6 +22,7 @@
             checkout: null,
             synced: false,
             hadGlobal: false,
+            openSection: null,
             memoised: null,
 
             init: function () {
@@ -497,6 +498,16 @@
                     this.onceShown(function () {
                         self.mountPaymentHosts();
                     });
+                }
+                if (this.checkout.config.accordionMode && !state.loading && this.openSection !== state.activeSection) {
+                    if (this.openSection) {
+                        // On the frame the section is shown in, and asked for now: before what onceShown() puts there,
+                        // so that a message to be shown has the last word.
+                        window.requestAnimationFrame(function () {
+                            window.BlueFairyOscCore.showSection(self.$root, state.activeSection);
+                        });
+                    }
+                    this.openSection = state.activeSection;
                 }
                 // Take the keyboard to a new message only when it is not in use, as the Luma view does.
                 if (
