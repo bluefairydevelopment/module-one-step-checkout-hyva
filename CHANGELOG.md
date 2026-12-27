@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Magento 2.4.8 and 2.4.9 are the versions Composer accepts. A later Magento release is added once it has been tested.
 - The package no longer contains an internal record about its pictures.
 - The screenshots show this version.
+- Tested in a browser on Magento 2.4.8 and 2.4.9.
 
 ## 1.0.4 — 2026-12-24
 

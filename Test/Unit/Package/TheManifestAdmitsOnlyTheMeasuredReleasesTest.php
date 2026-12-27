@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Read with Composer's own parser, so a constraint means here what it means to `composer require`.
  *
- * Runs that measured this version: none recorded yet. Add their names here after the gate.
+ * The runs that measured this version are listed on the Jira ticket M2MAP-1185, with the release gate's record.
  */
 #[CoversNothing]
 class TheManifestAdmitsOnlyTheMeasuredReleasesTest extends TestCase
