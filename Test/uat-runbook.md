@@ -42,3 +42,7 @@ New in 1.0.5:
 | L52 | What is clicked while an order is on its way goes back to what is ordered: radio buttons, "same as shipping" and the address book |
 | L56, L57, L58 | The way on beside a message: Sign in, Reload, Try again |
 | L60, L61 | Place Order does not move while the total is updated; the open section's heading says that pressing it does nothing |
+| L90, L91 | A signed-in customer whose cart has nothing to ship chooses a saved billing address |
+| L92 to L95 | A star or "(optional)" on every label, changing with the country, also from right to left |
+| L96 to L99 | Accordion: the heading of the section that opens is on screen |
+| L100 to L105 | The total follows the payment method, and so does a coupon that is for one method |

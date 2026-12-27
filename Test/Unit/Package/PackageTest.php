@@ -268,6 +268,16 @@ class PackageTest extends TestCase
         self::assertStringContainsString(':id="agreementErrorId" :data-osc-error="agreementErrorKey"', $template);
     }
 
+    public function testTheCouponFieldIsTiedToTheNoteAboutALostCoupon(): void
+    {
+        $template = $this->template();
+        self::assertStringContainsString('aria-describedby="bf-osc-coupon-error bf-osc-coupon-note"', $template);
+        self::assertStringContainsString(
+            'id="bf-osc-coupon-note" data-osc="coupon-note" x-show="hasCouponNote" x-text="couponNote" x-cloak>',
+            $template
+        );
+    }
+
     public function testAnOpenedSectionIsBroughtOnScreenBeforeAMessageIs(): void
     {
         // Asked for on the next frame itself: through onceShown() it would come after showFirstError() and move the

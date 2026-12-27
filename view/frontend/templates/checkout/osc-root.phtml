@@ -243,7 +243,7 @@ $accordion = $viewModel->isAccordionMode();
                             <label class="bf-osc__label" for="bf-osc-coupon"><?= $escaper->escapeHtml(__('Coupon Code')) ?></label>
                             <div class="bf-osc__inline">
                                 <input class="bf-osc__input" type="text" id="bf-osc-coupon" maxlength="255" autocomplete="off"
-                                       data-osc="coupon-input" aria-describedby="bf-osc-coupon-error"/>
+                                       data-osc="coupon-input" aria-describedby="bf-osc-coupon-error bf-osc-coupon-note"/>
                                 <button type="button" class="bf-osc__button bf-osc__button--secondary" data-osc="coupon-apply" @click="applyCoupon"><?= $escaper->escapeHtml(__('Apply')) ?></button>
                             </div>
                         </div>
@@ -255,6 +255,7 @@ $accordion = $viewModel->isAccordionMode();
                             <button type="button" class="bf-osc__link" data-osc="coupon-remove" aria-describedby="bf-osc-coupon-applied" @click="removeCoupon"><?= $escaper->escapeHtml(__('Remove')) ?></button>
                         </div>
                         <div class="bf-osc__field-error" id="bf-osc-coupon-error" data-osc-error="coupon" role="alert"></div>
+                        <p class="bf-osc__note" id="bf-osc-coupon-note" data-osc="coupon-note" x-show="hasCouponNote" x-text="couponNote" x-cloak></p>
                     </div>
                 <?php endif; ?>
 

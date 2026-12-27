@@ -332,6 +332,13 @@
             agreementErrorId: function () {
                 return 'bf-osc-agreement-' + this.agreement.agreementId + '-error';
             },
+            /** That the payment method took the coupon away; '' when none did. */
+            get couponNote() {
+                return this.version >= 0 ? this.checkout.couponNote() : '';
+            },
+            get hasCouponNote() {
+                return this.couponNote !== '';
+            },
             get summaryItems() {
                 return this.version >= 0 ? this.memo('items', this.checkout.summaryItems) : [];
             },
