@@ -528,6 +528,7 @@
                 this.drawErrors();
                 this.drawAccount();
                 this.drawAgreementTexts();
+                window.BlueFairyOscCore.markRequired(this.$root, this.checkout);
             },
 
             mountPaymentHosts: function () {

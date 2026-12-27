@@ -45,6 +45,7 @@ $accordion = $viewModel->isAccordionMode();
         </p>
         <?php /* What a screen reader is told about the total: written by the component, only when it changes. */ ?>
         <div class="bf-osc__live" data-osc="live" role="status" aria-live="polite"></div>
+        <p class="bf-osc__note bf-osc__required-note" data-osc="required-note"><?= $escaper->escapeHtml(__('Fields marked * are required.')) ?></p>
 
         <?php if (!$isLoggedIn): ?>
             <section class="bf-osc__section" data-osc-section="contact">
@@ -58,7 +59,7 @@ $accordion = $viewModel->isAccordionMode();
                 </h2>
                 <div class="bf-osc__section-body" id="bf-osc-section-contact" x-show="contactOpen">
                     <div class="bf-osc__field bf-osc__field--full">
-                        <label class="bf-osc__label" for="bf-osc-email"><?= $escaper->escapeHtml(__('Email Address')) ?></label>
+                        <label class="bf-osc__label" for="bf-osc-email"><?= $escaper->escapeHtml(__('Email Address')) ?> <span class="bf-osc__mark" data-osc-mark="email"></span></label>
                         <input class="bf-osc__input" type="email" id="bf-osc-email" name="email" maxlength="254"
                                autocomplete="email" data-osc="email" aria-required="true" aria-describedby="bf-osc-email-error" @blur="checkAccount" @change="checkAccount"/>
                         <div class="bf-osc__field-error" id="bf-osc-email-error" data-osc-error="email" role="alert"></div>
@@ -70,9 +71,9 @@ $accordion = $viewModel->isAccordionMode();
                                 <?= $escaper->escapeHtml(__('You already have an account with us. Sign in, or continue as a guest.')) ?>
                             </p>
                             <?php if ($account['inline']): ?>
-                                <label class="bf-osc__label" for="bf-osc-account-password"><?= $escaper->escapeHtml(__('Password')) ?></label>
+                                <label class="bf-osc__label" for="bf-osc-account-password"><?= $escaper->escapeHtml(__('Password')) ?> <span class="bf-osc__mark" data-osc-mark="account"></span></label>
                                 <input class="bf-osc__input" type="password" id="bf-osc-account-password" autocomplete="current-password"
-                                       data-osc="account-password" aria-describedby="bf-osc-account-note bf-osc-account-error"
+                                       data-osc="account-password" aria-required="true" aria-describedby="bf-osc-account-note bf-osc-account-error"
                                        @keydown.enter.prevent="signIn"/>
                                 <div class="bf-osc__field-error" id="bf-osc-account-error" data-osc-error="account" role="alert"></div>
                                 <p class="bf-osc__note">
@@ -185,7 +186,7 @@ $accordion = $viewModel->isAccordionMode();
                             <?php /* x-if, not x-show: the field has an id, and it must exist once, on the selected row only. */ ?>
                             <template x-if="rowNeedsPoNumber">
                                 <span class="bf-osc__option-extra">
-                                    <label class="bf-osc__label" for="bf-osc-po-number"><?= $escaper->escapeHtml(__('Purchase Order Number')) ?></label>
+                                    <label class="bf-osc__label" for="bf-osc-po-number"><?= $escaper->escapeHtml(__('Purchase Order Number')) ?> <span class="bf-osc__mark" data-osc-mark="poNumber"></span></label>
                                     <input class="bf-osc__input" type="text" id="bf-osc-po-number" maxlength="32" autocomplete="off"
                                            data-osc="po-number" aria-required="true" aria-describedby="bf-osc-po-number-error"/>
                                     <span class="bf-osc__field-error" id="bf-osc-po-number-error" data-osc-error="poNumber" role="alert"></span>
@@ -288,7 +289,10 @@ $accordion = $viewModel->isAccordionMode();
                             <div class="bf-osc__agreement-content" :data-osc-agreement-html="agreementContentRef"></div>
                             <label class="bf-osc__check" x-show="agreementIsManual">
                                 <input type="checkbox" :data-osc-agreement="agreement.agreementId" aria-required="true" :aria-describedby="agreementErrorId"/>
-                                <span :data-osc-agreement-html="agreementLabelRef"></span>
+                                <span>
+                                    <span :data-osc-agreement-html="agreementLabelRef"></span>
+                                    <span class="bf-osc__mark" :data-osc-mark="agreementErrorKey"></span>
+                                </span>
                             </label>
                             <?php /* An automatic agreement has no checkbox; its text is the notice the shopper reads. */ ?>
                             <span class="bf-osc__note" x-show="agreementIsAutomatic" :data-osc-agreement-html="agreementNoticeRef"></span>
