@@ -23,7 +23,8 @@
 # Test/Unit/Package/TheReleaseGateIsArmedTest fails until that is done.
 #
 # NOTHING HEAVY RUNS HERE: no phpunit, phpcs or phpstan, and no local Magento is read. There is no
-# local way to replace a missing verdict.
+# local way to replace a missing verdict. The one thing asked over the network is which release tags the
+# remote has (released_at): anybody can make a tag here, so one that exists only here proves nothing.
 #
 # CONTROL: scripts/tests/test-pre-push-verdict.sh drives this file as git does and shows every
 # refusal. Run it on the test server whenever this file changes.
@@ -37,11 +38,17 @@ set -u
 
 z40=0000000000000000000000000000000000000000
 
+# Git runs this file with the name and the address of the remote. Kept now: "$@" is used again below. A
+# push to an address has it for a name too, and an address can hold a password, so it is never printed.
+push_url=${2:-}
+push_name=${1:-}
+case "$push_name" in ""|*[:/@]*) push_name="the remote" ;; esac
+
 # What a GREEN line may count after its pair. Anything else there ("removed ...", "not a verdict")
 # makes it no release verdict.
 counts='(; [0-9]+ (skipped allow-listed|cases with 0 assertions))*'
 
-# The three judge_ functions print "ok", or the reason to refuse. Only the word ok lets a tag through, so
+# The judge_ functions and released_at print "ok", or the reason to refuse. Only the word ok lets a tag through, so
 # a check that breaks off half-way refuses.
 
 # judge_gated_runs <base> <os-run> <ee-run>: do the two named gate runs show <base> gated clean and GREEN,
@@ -94,16 +101,32 @@ shipped_changes() {
     git diff --no-renames --name-only "$1" "$2" | grep -E '(^|/)\.gitattributes$' || true
 }
 
+# released_at <commit>: does the remote this push goes to have a release tag at that very commit?
+# An annotated tag is listed twice: the line that ends in ^{} has its commit. No answer in time is no.
+released_at() {
+    local want=$1 seconds=${RIG_REMOTE_SECONDS:-20} tags
+    # 0 would mean no limit at all.
+    case "$seconds" in ""|0*|*[!0-9]*) seconds=20 ;; esac
+    [ -n "$push_url" ] || { echo "cannot be checked: git named no remote"; return; }
+    # An alarm outlives exec and ends git. macOS has no timeout command.
+    tags=$(GIT_TERMINAL_PROMPT=0 perl -e 'alarm shift; exec @ARGV or exit 127' "$seconds" \
+        git ls-remote --tags -- "$push_url" </dev/null 2>/dev/null) \
+        || { echo "cannot be checked: $push_name gave no list of its tags within $seconds seconds"; return; }
+    printf '%s\n' "$tags" | grep -qE "^${want}[[:space:]]refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+(\\^\\{\\})?\$" \
+        || { echo "is not a release tag on $push_name"; return; }
+    echo ok
+}
+
 # judge_docs_only <tag-sha>: does the claim of a documentation-only release hold? Two cases, as the
 # release tool writes them:
-#   no scope       every file changed since the previous release tag is documentation;
+#   no scope       every file changed since the previous release tag, on the remote, is documentation;
 #   scope shipped  the same for the files that SHIP, since a commit whose two gate runs are shown.
 #
 # DOCUMENTATION is a file in docs/ of a type that is only read, a Markdown file in the package root, and
 # README and LICENSE there. Nothing deeper counts: Model/Docs/X.php is a class, and a picture under
 # view/ is a part of a page.
 judge_docs_only() {
-    local head=$1 base scope runs changed other gated
+    local head=$1 base scope runs changed other gated released
     local docs='^docs/.*\.(md|txt|pdf|png|jpe?g|gif|svg|webp)$|^[^/]+\.md$|^(README|LICENSE)(\.(txt|pdf))?$'
     base=$(awk '$1 == "docs-only-base" { print $2; exit }' "$RIG_VERDICT")
     scope=$(awk '$1 == "docs-only-scope" { print $2; exit }' "$RIG_VERDICT")
@@ -124,8 +147,8 @@ judge_docs_only() {
             ;;
         "")
             # A release tag, because nothing else shows that the base was ever gated.
-            git tag --points-at "$base^{commit}" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-                || { echo "its base $base is not a release tag"; return; }
+            released=$(released_at "$(git rev-parse "$base^{commit}")")
+            [ "$released" = ok ] || { echo "its base $base ${released:-cannot be checked}"; return; }
             changed=$(git diff --no-renames --name-only "$base" "$head") || { echo "its base $base cannot be read"; return; }
             [ -n "$changed" ] || { echo "nothing changed since $base"; return; }
             ;;

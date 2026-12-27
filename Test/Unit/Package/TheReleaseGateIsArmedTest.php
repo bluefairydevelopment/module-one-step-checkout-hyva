@@ -23,7 +23,7 @@ class TheReleaseGateIsArmedTest extends TestCase
     private const HOOK = '.githooks/pre-push';
 
     /** Cases in scripts/tests/test-pre-push-verdict.sh. A case that is lost must be noticed. */
-    private const CASES = 47;
+    private const CASES = 52;
 
     private static function root(): string
     {

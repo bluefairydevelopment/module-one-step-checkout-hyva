@@ -10,14 +10,15 @@
 # could be a hook that refuses everything.
 #
 # Every case runs in a throwaway repository, driven as git drives the hook: remote name and URL as
-# arguments, one line per ref on stdin. Run it on the test server.
+# arguments, one line per ref on stdin. Remotes are bare repositories beside it: nothing goes over the
+# network. Run it on the test server.
 
 set -u
 
 # Started from inside a hook, git's own variables point at the real repository.
 # shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
-unset RIG_VERDICT RIG_GATE_RUNS
+unset RIG_VERDICT RIG_GATE_RUNS RIG_REMOTE_SECONDS
 
 HOOK="$(cd "$(dirname "$0")/../.." && pwd)/.githooks/pre-push"
 [ -r "$HOOK" ] || { echo "no hook at $HOOK" >&2; exit 2; }
@@ -44,11 +45,15 @@ check() {
     fi
 }
 
+# An address nobody answers at. A case that must not ask the remote has it.
+NO_REMOTE=git@example.invalid:x/y.git
+
 # new_repo: makes $REPO, an empty repository with no hooks of its own, and goes no further unless git
-# agrees that it is the one it would write to.
+# agrees that it is the one it would write to. $REMOTE is where its pushes go.
 new_repo() {
     n=$((n + 1))
     REPO="$WORK/repo-$n"
+    REMOTE="$NO_REMOTE"
     mkdir -p "$REPO" "$WORK/no-hooks"
     git -C "$REPO" init -q
     REPO="$(cd "$REPO" && pwd -P)"
@@ -77,7 +82,7 @@ sha_of() { git -C "$REPO" rev-parse "$1"; }
 hook() {
     local input="$1"
     shift
-    OUT=$(cd "$REPO" && printf '%s\n' "$input" | env "$@" bash "$HOOK" origin git@example.invalid:x/y.git 2>&1)
+    OUT=$(cd "$REPO" && printf '%s\n' "$input" | env "$@" bash "$HOOK" origin "$REMOTE" 2>&1)
     RC=$?
 }
 
@@ -209,10 +214,21 @@ since_gated() {
     record $RUN_EE "$base" block "$EE"
 }
 
-# docs_repo: as release_repo, but with nothing after the release, so v1.0.0 is a base for documentation.
+# publish <refspec>...: pushes to $REMOTE, a bare repository that is made the first time.
+publish() {
+    if [ "$REMOTE" = "$NO_REMOTE" ]; then
+        REMOTE="$WORK/remote-$n.git"
+        git init -q --bare "$REMOTE"
+    fi
+    git -C "$REPO" push -q --force "$REMOTE" "$@" || { echo "could not publish $* to $REMOTE" >&2; exit 2; }
+}
+
+# docs_repo: as release_repo, but with nothing after the release, so v1.0.0 is a base for documentation. The
+# remote has the release.
 docs_repo() {
     release_repo
     git -C "$REPO" reset -q --hard v1.0.0
+    publish v1.0.0
 }
 
 NOT_DOCS="files other than documentation changed"
@@ -230,7 +246,7 @@ docs_repo; git -C "$REPO" mv src/a.php docs/a.txt; git -C "$REPO" commit -q -m m
 refused "D5 a class moved into docs/" "$NOT_DOCS since v1.0.0: src/a.php" "$ONE_TAG" RIG_VERDICT="$V"
 docs_repo; since_tag
 refused "D6 nothing changed since the release" "nothing changed since v1.0.0" "$ONE_TAG" RIG_VERDICT="$V"
-release_repo; put README.md; since_tag certified
+release_repo; publish v1.0.0 certified; put README.md; since_tag certified
 refused "D7 a base that is no release" "certified is not a release tag" "$ONE_TAG" RIG_VERDICT="$V"
 docs_repo; put README.md; since_tag v0.0.1
 refused "D8 a base that is not there" "its base v0.0.1 cannot be read" "$ONE_TAG" RIG_VERDICT="$V"
@@ -238,6 +254,22 @@ docs_repo; put README.md; since_tag; verdict "$V" "$TREE" "docs-only 1" "verdict
 refused "D9 no base" "it names no base" "$ONE_TAG" RIG_VERDICT="$V"
 docs_repo; put README.md; since_tag; echo "docs-only-scope everything" >> "$V"
 refused "D10 an unknown scope" "unknown scope, everything" "$ONE_TAG" RIG_VERDICT="$V"
+
+NO_LIST="its base v1.0.0 cannot be checked: origin gave no list of its tags within"
+docs_repo; put README.md; since_tag; git -C "$REMOTE" update-ref -d refs/tags/v1.0.0
+refused "D23 a release tag that is only here" "its base v1.0.0 is not a release tag on origin" "$ONE_TAG" RIG_VERDICT="$V"
+docs_repo; put README.md; since_tag; publish 'certified^{commit}:refs/tags/v1.0.0'
+refused "D24 the remote has that tag at another commit" "its base v1.0.0 is not a release tag on origin" "$ONE_TAG" \
+    RIG_VERDICT="$V"
+docs_repo; git -C "$REPO" tag -f -a v1.0.0 -m release 'v1.0.0^{commit}' >/dev/null; publish v1.0.0; put README.md; since_tag
+accepted "D25 the release tag on the remote is an annotated one" "$ONE_TAG" RIG_VERDICT="$V"
+# In the place of ssh: says nothing, and ends when git does.
+printf '#!/bin/sh\nexec cat >/dev/null\n' > "$WORK/silent-ssh"
+docs_repo; put README.md; since_tag; REMOTE="$NO_REMOTE"
+refused "D26 a remote that does not answer" "$NO_LIST 1 seconds" "$ONE_TAG" RIG_VERDICT="$V" RIG_REMOTE_SECONDS=1 \
+    GIT_SSH_VARIANT=ssh GIT_SSH_COMMAND="sh $WORK/silent-ssh"
+docs_repo; put README.md; since_tag; REMOTE="$WORK/nowhere.git"
+refused "D27 a remote that is not there" "$NO_LIST 20 seconds" "$ONE_TAG" RIG_VERDICT="$V" RIG_REMOTE_SECONDS=0
 
 echo "documentation-only, since a gated commit"
 release_repo; put README.md Test/t.php; since_gated
