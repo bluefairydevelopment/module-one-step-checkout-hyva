@@ -10,11 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The order total above **Place Order**, "Updating..." while a change is on its way, with its screen reader message, and in Accordion Mode the arrows and **Continue** buttons, as in the base package 1.0.5.
-
+- A star on every field that must be filled in, and "(optional)" on the others.
+- Saved addresses to choose from for a cart with nothing to ship, and a note when a coupon does not apply to the payment method chosen.
 - **Try again** when the shipping methods could not be loaded, **Reload** when the checkout could not be loaded, and a **Sign in** link when the customer has been signed out.
 
 ### Fixed
 
+- Accordion Mode: the heading of a section that opens stays on screen.
 - A shipping or payment method clicked while the order was being placed looked selected although it was not in the order. The page now shows the one that is.
 - Links in the notes of the checkout look like links.
 - While shipping methods for a complete address were being fetched, the page still said "Enter your address to see shipping methods." It now says that it is getting them.
