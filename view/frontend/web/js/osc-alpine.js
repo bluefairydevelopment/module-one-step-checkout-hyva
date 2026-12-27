@@ -22,6 +22,7 @@
             checkout: null,
             synced: false,
             hadGlobal: false,
+            openSection: null,
             memoised: null,
 
             init: function () {
@@ -190,6 +191,13 @@
             get hasAddressBook() {
                 return this.addressBookRows.length > 0;
             },
+            get billingAddressBookRows() {
+                return this.version >= 0 ? this.checkout.addressBookRows('billing') : [];
+            },
+            /** Only when nothing ships: the billing address is the one address then. */
+            get hasBillingAddressBook() {
+                return this.state().isVirtual && this.billingAddressBookRows.length > 0;
+            },
             get billingSame() {
                 return this.state().billingSame;
             },
@@ -324,6 +332,13 @@
             agreementErrorId: function () {
                 return 'bf-osc-agreement-' + this.agreement.agreementId + '-error';
             },
+            /** That the payment method took the coupon away; '' when none did. */
+            get couponNote() {
+                return this.version >= 0 ? this.checkout.couponNote() : '';
+            },
+            get hasCouponNote() {
+                return this.couponNote !== '';
+            },
             get summaryItems() {
                 return this.version >= 0 ? this.memo('items', this.checkout.summaryItems) : [];
             },
@@ -397,6 +412,9 @@
                     // again when the server answers, so nothing typed in the meantime is overwritten.
                     this.checkout.useCustomerAddress(target.value);
                     this.syncInputs('shipping');
+                } else if (kind === 'billing-address-book') {
+                    this.checkout.useCustomerAddress(target.value, 'billing');
+                    this.syncInputs('billing');
                 } else if (target.hasAttribute('data-osc-agreement')) {
                     this.checkout.setAgreement(target.getAttribute('data-osc-agreement'), target.checked);
                 } else if (target.tagName === 'SELECT') {
@@ -488,6 +506,16 @@
                         self.mountPaymentHosts();
                     });
                 }
+                if (this.checkout.config.accordionMode && !state.loading && this.openSection !== state.activeSection) {
+                    if (this.openSection) {
+                        // On the frame the section is shown in, and asked for now: before what onceShown() puts there,
+                        // so that a message to be shown has the last word.
+                        window.requestAnimationFrame(function () {
+                            window.BlueFairyOscCore.showSection(self.$root, state.activeSection);
+                        });
+                    }
+                    this.openSection = state.activeSection;
+                }
                 // Take the keyboard to a new message only when it is not in use, as the Luma view does.
                 if (
                     state.errors._global &&
@@ -518,6 +546,7 @@
                 this.drawErrors();
                 this.drawAccount();
                 this.drawAgreementTexts();
+                window.BlueFairyOscCore.markRequired(this.$root, this.checkout);
             },
 
             mountPaymentHosts: function () {
@@ -531,8 +560,7 @@
             syncChoices: function () {
                 var root = this.$root,
                     state = this.checkout.state,
-                    same = root.querySelector('[data-osc="billing-same"]'),
-                    book = root.querySelector('[data-osc="address-book"]');
+                    same = root.querySelector('[data-osc="billing-same"]');
 
                 [
                     ['bf-osc-shipping-method', state.shippingMethod],
@@ -548,9 +576,16 @@
                 if (same) {
                     same.checked = state.billingSame;
                 }
-                if (book) {
-                    book.value = String(state.shipping.customer_address_id || '');
-                }
+                [
+                    ['address-book', state.shipping],
+                    ['billing-address-book', state.billing]
+                ].forEach(function (choice) {
+                    var book = root.querySelector('[data-osc="' + choice[0] + '"]');
+
+                    if (book) {
+                        book.value = String(choice[1].customer_address_id || '');
+                    }
+                });
             },
 
             /**
