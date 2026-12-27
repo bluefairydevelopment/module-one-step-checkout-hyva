@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Requires `bluefairy/module-one-step-checkout` ^1.0.5. Update both packages together.
 - PHP 8.3, 8.4 and 8.5 are the versions Composer accepts, the same as Magento 2.4.8 and 2.4.9.
+- Magento 2.4.8 and 2.4.9 are the versions Composer accepts. A later Magento release is added once it has been tested.
 - The package no longer contains an internal record about its pictures.
 
 ## 1.0.4 — 2026-12-24
